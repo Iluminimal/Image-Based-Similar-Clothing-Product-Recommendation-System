@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # `ci/**`: main-д оруулахаас өмнө CI-г туршихад.
+    branches: [main, "ci/**"]
   pull_request:
 
 permissions:
@@ -85,6 +86,77 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Хөгжүүлэгчийн Windows, macOS машин дээр. Эдгээр runner дээр Postgres (pgvector), Redis-ийн Linux container
+  # ажиллуулдаггүй тул эдгээрийг шаарддаггүй тестүүд л ажиллана; бусдыг дээрх Linux job-ууд шалгана.
+  cross-platform:
+    name: ${{ matrix.os }} (install, lint, typecheck, tests without services, build)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      # Алхам бүрт нэг тушаал: PowerShell олон мөрийн дундах алдааг алгасдаг.
+      - name: API install
+        working-directory: apps/api
+        run: uv sync --frozen
+      - name: API lint
+        working-directory: apps/api
+        run: uv run ruff check . ../../scripts
+      - name: API format check (catches CRLF checkouts)
+        working-directory: apps/api
+        run: uv run ruff format --check . ../../scripts
+      - name: API typecheck
+        working-directory: apps/api
+        run: uv run mypy
+      - name: API tests that need no database or Redis
+        working-directory: apps/api
+        run: uv run pytest -m "not integration and not model"
+      - name: API app builds and exports its OpenAPI schema
+        working-directory: apps/api
+        run: uv run python -m angel.cli.openapi ../../docs/openapi.json
+      - name: API server starts and answers /healthz
+        working-directory: apps/api
+        shell: bash
+        env:
+          APP_ENV: test
+          EMBEDDER: fake
+          LOCALIZER: whole
+        run: |
+          uv run uvicorn angel.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8000/healthz && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
+      - name: Web install
+        working-directory: apps/web
+        run: npm ci
+      - name: Web lint
+        working-directory: apps/web
+        run: npm run lint
+      - name: Web typecheck
+        working-directory: apps/web
+        run: npm run typecheck
+      - name: Web tests
+        working-directory: apps/web
+        run: npm test
+      - name: Web build
+        working-directory: apps/web
+        run: npm run build
 
   e2e:
     name: End-to-end (Playwright on a seeded stack)

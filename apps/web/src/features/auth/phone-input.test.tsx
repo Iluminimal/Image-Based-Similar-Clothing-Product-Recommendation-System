@@ -44,7 +44,7 @@ describe("PhoneInput", () => {
 
 describe("typePhone", () => {
   it("keeps the picked country for a national number", () => {
-    expect(typePhone("80172121", "MN").region).toBe("MN");
+    expect(typePhone("88112233", "MN").region).toBe("MN");
   });
 
   it("takes the country from a number that starts with +", () => {
@@ -54,7 +54,7 @@ describe("typePhone", () => {
 
 describe("toE164", () => {
   it("gives the international form of a valid number and null otherwise", () => {
-    expect(toE164("8017 2121", "MN")).toBe("+97680172121");
+    expect(toE164("8811 2233", "MN")).toBe("+97688112233");
     expect(toE164("(415) 555-2671", "US")).toBe("+14155552671");
     expect(toE164("12", "MN")).toBeNull();
   });

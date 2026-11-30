@@ -62,7 +62,7 @@ describe("SignInFlow: the first step", () => {
   it("shows the country picker, on Mongolia, as soon as digits are typed", async () => {
     renderWithQuery(<SignInFlow next="/" />);
 
-    await userEvent.type(await field(), "80172121");
+    await userEvent.type(await field(), "88112233");
 
     expect(screen.getByRole("combobox", { name: "Country" })).toHaveValue("MN");
   });
@@ -71,10 +71,10 @@ describe("SignInFlow: the first step", () => {
     const api = stubApi({ "POST /api/v1/auth/otp/request": { status: 202 } });
     renderWithQuery(<SignInFlow next="/" />);
 
-    await enter("8017 2121");
+    await enter("8811 2233");
 
     await screen.findByText(/We sent a 6-digit code/);
-    expect(api.calls[0]?.body).toEqual({ destination: "+97680172121" });
+    expect(api.calls[0]?.body).toEqual({ destination: "+97688112233" });
   });
 
   it("takes the picker away again for an email", async () => {

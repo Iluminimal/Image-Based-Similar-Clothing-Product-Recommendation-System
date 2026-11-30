@@ -26,7 +26,7 @@
 | macOS (Apple Silicon) | Туршсан. ML нь Apple GPU (MPS) дээр ажиллана |
 | Linux | Туршсан (x86_64: CI, arm64: цоо шинэ Ubuntu 24.04). ML нь CPU дээр ажиллана |
 | Windows (WSL2) | Алхам нь Linux-тэй ижил. Windows компьютер дээр туршаагүй |
-| Windows (WSL-гүй) | [Тушаалууд нь өөр](#windows-wsl-гүй). Database-тэйгээ бүтнээрээ туршигдаагүй |
+| Windows (WSL-гүй) | [Тушаалууд нь өөр](#windows-wsl-гүй). CI дээр суулгалт, build, database шаарддаггүй тестүүд тэнцдэг. Database-тэй нь туршаагүй |
 | macOS (Intel) | Суухгүй: энэ төслийн PyTorch хувилбар Intel Mac-д гараагүй |
 
 8 GB буюу түүнээс их санах ой, датасетгүй горимд 10 GB орчим сул зай хэрэгтэй. Linux, Windows дээр суудаг PyTorch нь CPU

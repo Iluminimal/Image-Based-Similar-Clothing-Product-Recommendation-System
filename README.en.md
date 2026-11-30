@@ -26,7 +26,7 @@ An online shop that finds similar products when you upload a photo of clothing. 
 | macOS (Apple Silicon) | Tested. ML runs on the Apple GPU (MPS) |
 | Linux | Tested (x86_64: CI, arm64: a fresh Ubuntu 24.04). ML runs on the CPU |
 | Windows (WSL2) | Same steps as Linux. Not tested on a Windows computer |
-| Windows (without WSL) | [Different commands](#windows-without-wsl). Not tested end to end with the database |
+| Windows (without WSL) | [Different commands](#windows-without-wsl). CI passes the install, the build and the tests that need no database. Not tested with the database |
 | macOS (Intel) | Will not install: this project's PyTorch version was not released for Intel Macs |
 
 You need 8 GB of RAM or more and, without the dataset, about 10 GB of free disk space. On Linux and Windows the

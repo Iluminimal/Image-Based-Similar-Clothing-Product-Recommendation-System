@@ -21,7 +21,18 @@ An online shop that finds similar products when you upload a photo of clothing. 
 
 ## Requirements
 
-Tested on macOS (Apple Silicon).
+| System | Status |
+| --- | --- |
+| macOS (Apple Silicon) | Tested. ML runs on the Apple GPU (MPS) |
+| Linux | Tested (x86_64: CI, arm64: a fresh Ubuntu 24.04). ML runs on the CPU |
+| Windows (WSL2) | Same steps as Linux. Not tested on a Windows computer |
+| Windows (without WSL) | [Different commands](#windows-without-wsl). Not tested end to end with the database |
+| macOS (Intel) | Will not install: this project's PyTorch version was not released for Intel Macs |
+
+You need 8 GB of RAM or more and, without the dataset, about 10 GB of free disk space. On Linux and Windows the
+installed PyTorch is the CPU build, so an NVIDIA GPU is not used.
+
+### macOS
 
 | Tool | Install command |
 | --- | --- |
@@ -37,12 +48,34 @@ terminal:
 echo "export PATH=\"$(brew --prefix node@24)/bin:\$PATH\"" >> ~/.zshrc
 ```
 
+### Linux (Ubuntu)
+
+```bash
+sudo apt update
+sudo apt install -y git make curl libgl1 libglib2.0-0
+curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+```
+
+Open a new terminal and run `nvm install 24`. Then install [Docker Engine](https://docs.docker.com/engine/install/) with
+the Compose plugin. To use it without `sudo`, run `sudo usermod -aG docker $USER`, then log out and log in again.
+
+### Windows (WSL2, recommended)
+
+1. Open PowerShell as administrator, run `wsl --install -d Ubuntu-24.04` and restart the computer.
+2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and turn Ubuntu on under Settings →
+   Resources → WSL integration.
+3. Run the Linux commands above in the Ubuntu terminal. Do not install Docker Engine separately.
+
+Clone the project into your Ubuntu home folder (`~`), not under `/mnt/c`: there it is very slow and code changes may go
+unnoticed. Open the shop in a browser on Windows.
+
 ## Run it (without the dataset)
 
 No dataset or ML model download: it runs with 60 made-up products. In this mode **photo search results are
 meaningless**.
 
-**1.** Open Docker Desktop, then:
+**1.** Start Docker, then:
 
 ```bash
 git clone https://github.com/Iluminimal/Image-Based-Similar-Clothing-Product-Recommendation-System.git
@@ -55,7 +88,7 @@ make infra   # starts the database and creates the .env file
 > Two copies of this project on one computer use **the same database**. To keep them apart, in the second copy run
 > `cp .env.example .env` before `make infra`, add `COMPOSE_PROJECT_NAME=angel2` to `.env` and change the ports.
 
-**2.** In `.env` (macOS: `open -e .env`), change the values of these two lines:
+**2.** In `.env` (macOS: `open -e .env`, Linux and WSL: `nano .env`), change the values of these two lines:
 
 ```bash
 EMBEDDER=fake
@@ -93,15 +126,18 @@ Shop: <http://localhost:3000>
 1. Download the
    [Fashion Product Images Dataset](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-dataset)
    (large: about 25 GB). Read its license and terms of use.
-2. Step 1 of "Run it" must be done. Set this in `.env`:
+2. Step 1 of "Run it" must be done. Set this in `.env` (remove the `#` in front of `DATASET_DIR`):
 
    ```bash
-   DATASET_DIR=/Users/your-name/my-dataset   # the folder with styles.csv and images/
+   DATASET_DIR=/home/your-name/my-dataset   # full path of the folder with styles.csv and images/
    EMBEDDER=fashion-clip
    LOCALIZER=yolo
    ```
 
-3. Load the products. It takes 16–25 minutes on an M1 with 8 GB; to try it first, use `make ingest ARGS="--limit 500"`.
+   On macOS the path looks like `/Users/your-name/...`, on Windows without WSL like `C:/Users/your-name/...`.
+
+3. Load the products. It takes 16–25 minutes on an M1 with 8 GB and longer on a CPU. To try it first, use
+   `make ingest ARGS="--limit 500"`.
 
    ```bash
    make migrate
@@ -148,11 +184,49 @@ make lint
 make typecheck
 ```
 
+## Windows (without WSL)
+
+There is no `make`, so run the commands directly in PowerShell. Install the tools, then open PowerShell again:
+
+```powershell
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id astral-sh.uv -e
+winget install --id Docker.DockerDesktop -e
+```
+
+In place of the `make` commands above, run those in the first table from the project folder:
+
+| `make` | PowerShell |
+| --- | --- |
+| `install` | `cd apps/api; uv sync; cd ../web; npm ci; cd ../..` |
+| `infra` | `if (!(Test-Path .env)) { Copy-Item .env.example .env }; docker compose -f infra/docker-compose.dev.yml --env-file .env up -d --wait` |
+| `infra-down` | `docker compose -f infra/docker-compose.dev.yml --env-file .env down` |
+| `infra-reset` (deletes the data) | `docker compose -f infra/docker-compose.dev.yml --env-file .env down -v` |
+| `web` | `cd apps/web; npm run dev` |
+
+Run these from the `apps/api` folder:
+
+| `make` | PowerShell |
+| --- | --- |
+| `migrate` | `uv run alembic upgrade head` |
+| `seed-e2e` | `uv run python ../../scripts/seed_e2e.py` |
+| `api` | `uv run uvicorn angel.main:create_app --factory --reload --reload-dir src --host 127.0.0.1 --port 8000 --no-access-log` |
+| `ingest` | `uv run python ../../scripts/ingest.py` (add `--limit 500` to try it first) |
+| `create-admin` | `uv run python -m angel.cli.admin create-admin --email admin@example.com` |
+| `create-warehouse` | `uv run python -m angel.cli.admin create-warehouse --email warehouse@example.com` |
+
+Open `.env` with `notepad .env`. In place of `rm -rf apps/web/.next`, use `Remove-Item -Recurse -Force apps/web/.next`.
+The [`Makefile`](Makefile) shows what every other command runs.
+
 ## Common problems
 
 | Problem | Fix |
 | --- | --- |
 | `make infra` cannot connect to Docker | Open Docker Desktop and wait until it has fully started |
+| `ImportError: libGL.so.1` (Linux, WSL) | `sudo apt install -y libgl1 libglib2.0-0` |
+| `permission denied ... docker.sock` (Linux) | Run `sudo usermod -aG docker $USER`, then log out and log in again |
+| `forbidden by its access permissions` (Windows) | Windows has reserved that port. Change it as in the next row |
 | `port is already allocated` | In `.env`, change the port (`POSTGRES_PORT`, `REDIS_PORT`, `MAILPIT_SMTP_PORT`) and match `DATABASE_URL`, `REDIS_URL`, `SMTP_PORT`. The email viewer's port is `MAILPIT_UI_PORT` |
 | <http://localhost:8000/readyz> returns 503 | The answer shows which check is `fail`. Usually `make infra` is not running |
 | No products, old products or error 500 | Stop the web app, run `rm -rf apps/web/.next` and start it again |

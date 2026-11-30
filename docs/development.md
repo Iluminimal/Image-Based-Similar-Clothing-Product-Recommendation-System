@@ -3,8 +3,9 @@
 Everything beyond the quick start in the [README](../README.en.md): all commands, configuration, API
 conventions, troubleshooting and CI.
 
-The API and web app run natively (not in Docker) so PyTorch can use Apple MPS. Docker is used only for the
-data services.
+The API and web app run natively (not in Docker) so PyTorch can use Apple MPS on a Mac; on Windows and Linux the
+locked PyTorch build runs on the CPU. Docker is used only for the data services. Setup for each operating system, and
+the PowerShell commands to use without `make`, are in the [README](../README.en.md#requirements).
 
 ## Commands
 
@@ -99,7 +100,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and on 
 API (and scripts) lint, format check, mypy, migration apply/rollback/re-apply, `alembic check` and pytest (without the model-loading tests) against
 real Postgres+pgvector and Redis service containers; web lint, typecheck, Vitest and a production
 build; an end-to-end job (Playwright against a seeded catalogue, the fake embedder and the production web build; the
-report is kept when it fails); and validation of the compose files with a build of the production images.
+report is kept when it fails); validation of the compose files with a build of the production images; and, on Windows
+and macOS, install, lint, type checks, the tests that need no database or Redis, an API start and the web tests and
+build. Pushing a `ci/...` branch runs the same workflow before anything reaches `main`.
 
 ## License
 

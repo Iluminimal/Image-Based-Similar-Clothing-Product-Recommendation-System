@@ -45,7 +45,8 @@ dashboard, the CSV reports and the warehouse board, and which date the web calls
 
 A new database is empty. Two ways to fill it:
 
-1. **Move this machine's clean database** (fast, recommended). On the development machine:
+1. **Move this machine's clean database** (fast, recommended). Run these in bash (macOS, Linux or WSL2): the `>` of
+   Windows PowerShell 5.1 corrupts a binary dump. On the development machine:
    ```bash
    docker exec angel-postgres-1 pg_dump -U angel -d angel -Fc > angel.dump
    tar czf media.tgz -C data/media .

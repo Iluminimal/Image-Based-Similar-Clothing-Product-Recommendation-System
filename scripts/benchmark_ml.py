@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import argparse
-import resource
+import sys
 import tempfile
 import time
 from multiprocessing import Pool
@@ -54,7 +54,13 @@ def _thumb_job(args: tuple[int, str, str]) -> bool:
 
 
 def rss_mb() -> float:
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6  # macOS дээр bytes
+    """Санах ойн оргил хэрэглээ, MB. Windows дээр `resource` module байхгүй тул `nan` буцаана."""
+    if sys.platform == "win32":
+        return float("nan")
+    import resource
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak / (1e6 if sys.platform == "darwin" else 1e3)  # macOS: byte, Linux: KB
 
 
 def embed_all(

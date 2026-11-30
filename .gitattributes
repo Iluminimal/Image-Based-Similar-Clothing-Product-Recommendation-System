@@ -1,0 +1,7 @@
+# Windows дээр ч файлуудыг LF төгсгөлтэй checkout хийнэ. CRLF болбол shell скрипт Linux дээр ажиллахгүй,
+# форматын шалгалт унана.
+* text=auto eol=lf
+
+*.jpg binary
+*.png binary
+*.webp binary

@@ -123,7 +123,16 @@ jobs:
         run: uv run mypy
       - name: API tests that need no database or Redis
         working-directory: apps/api
-        run: uv run pytest -m "not integration and not model"
+        shell: bash
+        env:
+          COLUMNS: "300"
+        # Унасан тестийн мөрийг annotation болгоно: log-ийг нээхгүйгээр, нэвтрээгүй хүнд ч харагдана.
+        run: |
+          set -o pipefail
+          uv run pytest -m "not integration and not model" | tee pytest.log || {
+            grep -E "^(FAILED|ERROR) " pytest.log | head -n 10 | sed "s/^/::error::/"
+            exit 1
+          }
       - name: API app builds and exports its OpenAPI schema
         working-directory: apps/api
         run: uv run python -m angel.cli.openapi ../../docs/openapi.json

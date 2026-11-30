@@ -106,4 +106,4 @@ build. Pushing a `ci/...` branch runs the same workflow before anything reaches 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

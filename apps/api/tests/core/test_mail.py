@@ -45,7 +45,9 @@ def smtp_server() -> Iterator[tuple[int, Inbox]]:
     logging.getLogger("mail.log").setLevel(logging.CRITICAL)
     inbox = Inbox()
     port = free_port()
-    controller = Controller(inbox, hostname="127.0.0.1", port=port)
+    # `server_hostname` заахгүй бол сервер `socket.getfqdn()` дуудна. DNS удаан машин дээр (жишээ нь
+    # macOS-ийн CI) энэ нь сервер асахыг хүлээх хугацаанаас хэтэрдэг.
+    controller = Controller(inbox, hostname="127.0.0.1", port=port, server_hostname="localhost")
     controller.start()
     try:
         yield port, inbox

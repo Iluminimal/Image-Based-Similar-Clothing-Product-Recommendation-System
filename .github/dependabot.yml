@@ -1,3 +1,5 @@
+# Dependabot долоо хоног бүр сангуудын шинэ хувилбарыг шалгаж, pull request нээдэг. Жижиг (minor, patch)
+# шинэчлэлүүдийг нэг pull request-д нэгтгэдэг. Том (major) шинэчлэлийг туршиж үзээд merge хийнэ.
 version: 2
 updates:
   - package-ecosystem: npm

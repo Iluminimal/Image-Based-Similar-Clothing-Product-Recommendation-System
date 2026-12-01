@@ -40,8 +40,8 @@ dependencies = [
 requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"
 
-# macOS PyPI-ийн анхдагч wheel-ийг (Apple MPS) авна; Linux (CI, Docker) нь хэдэн GB-ийн CUDA хувилбарын оронд
-# зөвхөн CPU-ийн wheel авна.
+# macOS, Windows нь PyPI-ийн анхдагч torch-ийг авна (macOS дээр Apple GPU ашиглана, Windows дээр CPU). Linux (CI,
+# Docker) нь хэдэн GB хэмжээтэй CUDA хувилбарын оронд CPU хувилбарыг авна.
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 # torchvision (ultralytics, transformers-ийн хамаарал) torch-той яг таарах ёстой. PyPI дээрх Linux-ийн torchvision
@@ -90,7 +90,6 @@ ignore = ["S101", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
-"alembic/versions/*" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"

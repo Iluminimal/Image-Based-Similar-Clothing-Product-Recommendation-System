@@ -5,9 +5,8 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // eslint-config-next-ийн анхдагч ignore жагсаалтыг өөрсдөө дарж бичнэ.
+  // Эдгээр нь автоматаар үүсдэг файлууд тул lint шалгахгүй.
   globalIgnores([
-    // eslint-config-next-ийн анхдагч ignore:
     ".next/**",
     "out/**",
     "build/**",

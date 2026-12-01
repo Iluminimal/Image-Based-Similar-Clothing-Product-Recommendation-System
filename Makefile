@@ -1,3 +1,6 @@
+# Төслийн бүх тушаал. Жагсаалтыг харах: `make help`.
+# macOS, Linux, WSL дээр ажиллана. WSL-гүй Windows-д зориулсан тушаалууд README.md-д бий.
+
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 

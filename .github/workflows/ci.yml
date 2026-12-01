@@ -1,3 +1,4 @@
+# Кодыг автоматаар шалгана: lint, typecheck, тест, build, end-to-end тест, Docker image.
 name: CI
 
 on:

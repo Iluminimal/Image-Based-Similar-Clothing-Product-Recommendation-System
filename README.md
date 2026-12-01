@@ -13,39 +13,44 @@
 | --- | --- | --- |
 | ![Ангиллын цэс](docs/screenshots/category-menu.jpg) | ![Сагс](docs/screenshots/bag.jpg) | <img src="docs/screenshots/search-phone.jpg" width="220" alt="Утсан дээрх хайлт"> |
 
-- **Хэрэглэгч:** зургаар болон үгээр хайх, сагс, захиалга, QPay төлбөр.
+- **Хэрэглэгч:** зургаар болон үгээр хайх, сагслах, захиалах, QPay-ээр төлөх.
 - **Агуулахын ажилтан:** бараа нэмэх, засах, устгах, захиалга илгээх.
-- **Админ:** захиалга, төлбөр буцаах, хэрэглэгч, сэтгэгдэл, тайлан.
+- **Админ:** захиалга, төлбөрийн буцаалт, хэрэглэгч, сэтгэгдэл, тайлан.
 
 **Технологи:** Next.js, FastAPI, PostgreSQL + pgvector, Redis, FashionCLIP, YOLOv8.
 
-## Шаардлага
+## 1. Хэрэгтэй программуудыг суулгах
 
-| Систем | Төлөв |
-| --- | --- |
-| macOS (Apple Silicon) | Туршсан. ML нь Apple GPU (MPS) дээр ажиллана |
-| Linux | Туршсан (x86_64: CI, arm64: цоо шинэ Ubuntu 24.04). ML нь CPU дээр ажиллана |
-| Windows (WSL2) | Алхам нь Linux-тэй ижил. Windows компьютер дээр туршаагүй |
-| Windows (WSL-гүй) | [Тушаалууд нь өөр](#windows-wsl-гүй). CI дээр суулгалт, build, database шаарддаггүй тестүүд тэнцдэг. Database-тэй нь туршаагүй |
-| macOS (Intel) | Суухгүй: энэ төслийн PyTorch хувилбар Intel Mac-д гараагүй |
+macOS (Apple Silicon), Linux, Windows дээр ажиллуулна. **Intel Mac дээр суухгүй.** 8 GB-аас багагүй санах ой, 10 GB орчим
+сул зай хэрэгтэй. Жинхэнэ датасет ашиглавал илүү их зай хэрэгтэй.
 
-8 GB буюу түүнээс их санах ой, датасетгүй горимд 10 GB орчим сул зай хэрэгтэй. Linux, Windows дээр суудаг PyTorch нь CPU
-хувилбар тул NVIDIA GPU ашиглагдахгүй.
+Зөвхөн өөрийн системийн хэсгийг хийнэ.
 
 ### macOS
 
-| Хэрэгсэл | Суулгах тушаал |
-| --- | --- |
-| git, make | `xcode-select --install` |
-| Node.js 24 буюу түүнээс шинэ | `brew install node@24` |
-| uv (Python-ийг өөрөө татна) | `brew install uv` |
-| Docker Desktop | `brew install --cask docker-desktop` |
-
-`brew` байхгүй бол эхлээд [Homebrew](https://brew.sh) суулгана. `node@24`-ийг `PATH`-д нэмээд терминалаа дахин нээнэ:
+Эхлээд [Homebrew](https://brew.sh) суулгана. Дараа нь:
 
 ```bash
+xcode-select --install   # git, make. "already installed" гэж гарвал зүгээр
+brew install node@24 uv
+brew install --cask docker-desktop
 echo "export PATH=\"$(brew --prefix node@24)/bin:\$PATH\"" >> ~/.zshrc
 ```
+
+Терминалаа хаагаад дахин нээнэ.
+
+### Windows
+
+WSL2 (Windows дотор ажиллах Linux) ашиглахыг зөвлөж байна. Энэ замыг Windows компьютер дээр хараахан туршаагүй.
+WSL ашиглахгүй бол [WSL-гүй Windows](#wsl-гүй-windows) хэсгийг харна.
+
+1. PowerShell-ийг administrator эрхээр нээж `wsl --install -d Ubuntu-24.04` ажиллуулна. Дараа нь компьютерээ дахин асаана.
+2. [Docker Desktop](https://www.docker.com/products/docker-desktop/) суулгана. **Settings → Resources → WSL integration**
+   хэсэгт Ubuntu-г идэвхжүүлнэ.
+3. Ubuntu терминалд доорх **Linux** хэсгийг хийнэ.
+
+Цаашдын бүх тушаалыг Ubuntu терминалд бичнэ. Төслөө Ubuntu-гийн home folder (`~`) дотор татна, `/mnt/c` дотор маш удаан
+ажилладаг. Дэлгүүрийг Windows дээрх browser-оор нээнэ.
 
 ### Linux (Ubuntu)
 
@@ -56,136 +61,162 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
 ```
 
-Терминалаа дахин нээгээд `nvm install 24` ажиллуулна. Дараа нь [Docker Engine](https://docs.docker.com/engine/install/)-ийг
-Compose plugin-тэй суулгана. `sudo`-гүй ажиллуулахын тулд `sudo usermod -aG docker $USER` ажиллуулаад, системээс гарч
-дахин нэвтэрнэ.
+Терминалаа дахин нээгээд Node.js суулгана:
 
-### Windows (WSL2, энэ замыг зөвлөж байна)
+```bash
+nvm install 24
+```
 
-1. PowerShell-ийг administrator эрхээр нээж `wsl --install -d Ubuntu-24.04` ажиллуулаад компьютерээ дахин асаана.
-2. [Docker Desktop](https://www.docker.com/products/docker-desktop/) суулгаж, Settings → Resources → WSL integration
-   хэсэгт Ubuntu-г асаана.
-3. Ubuntu терминалд дээрх Linux-ийн тушаалуудыг ажиллуулна. Docker Engine-ийг тусад нь суулгахгүй.
+**WSL ашиглаж байвал Linux хэсэг энд дуусна.** Жинхэнэ Linux дээр
+[Docker Engine](https://docs.docker.com/engine/install/)-ийг Compose plugin-тэй суулгана. Дараа нь
+`sudo usermod -aG docker $USER` ажиллуулаад, системээс гарч дахин нэвтэрнэ. Ингэснээр Docker `sudo`-гүй ажиллана.
 
-Төслөө `/mnt/c` дотор биш, Ubuntu-гийн home folder (`~`) дотор clone хийнэ. `/mnt/c` дотор маш удаан ажиллаж, кодын
-өөрчлөлт мэдрэгдэхгүй байж болно. Дэлгүүрийг Windows-ийн browser дээр нээнэ.
+## 2. Төслийг ажиллуулах
 
-## Ажиллуулах (датасетгүй)
+Эхлээд датасетгүйгээр 60 хиймэл бараатай туршина. **Энэ үед зургаар хайхад утгагүй үр дүн гарна.** Жинхэнэ хайлтад
+[датасет](#жинхэнэ-датасеттэй-ажиллуулах) хэрэгтэй.
 
-Датасет, ML загвар татахгүй, 60 хиймэл бараатай ажиллана. Энэ горимд **зургаар хайлтын үр дүн утгагүй**.
+Эхлэхийн өмнө Docker-ийг асаана.
 
-**1.** Docker-ийг асаагаад:
+**1. Төслийг татаж суулгах**
 
 ```bash
 git clone https://github.com/Iluminimal/Image-Based-Similar-Clothing-Product-Recommendation-System.git
 cd Image-Based-Similar-Clothing-Product-Recommendation-System
 make install
-make infra   # өгөгдлийн сан асааж, .env файл үүсгэнэ
+make infra   # өгөгдлийн санг асааж, .env файл үүсгэнэ
 ```
 
-> [!IMPORTANT]
-> Нэг компьютер дээрх энэ төслийн хоёр хуулбар **нэг өгөгдлийн санг** ашиглана. Тусад нь байлгах бол хоёр дахь
-> хуулбарт `make infra`-аас өмнө `cp .env.example .env` хийж, `.env`-д `COMPOSE_PROJECT_NAME=angel2` нэмээд портуудыг
-> солино.
+**2. `.env` файлыг тохируулах**
 
-**2.** `.env` файлд (macOS: `open -e .env`, Linux ба WSL: `nano .env`) эдгээр хоёр мөрийн утгыг солино:
+Файлыг нээнэ (macOS: `open -e .env`, Linux ба WSL: `nano .env`). Файлын эхэнд байгаа хоёр мөрийн утгыг сольж
+хадгална:
 
 ```bash
 EMBEDDER=fake
 LOCALIZER=whole
 ```
 
-**3.** Бараа үүсгээд API-г асаана:
+**3. API асаах**
 
 ```bash
-make migrate
-make seed-e2e   # жинхэнэ бараатай санд бүү ажиллуул
+make migrate    # өгөгдлийн сангийн хүснэгтүүдийг үүсгэнэ
+make seed-e2e   # хиймэл бараа нэмнэ. Жинхэнэ бараатай санд бүү ажиллуул
 make api
 ```
 
-**4.** Хоёр дахь терминалд, мөн төслийн folder-оос:
+**4. Вэб асаах**
+
+Шинэ терминал нээж, төслийн folder дотроо:
 
 ```bash
 make web
 ```
 
-Дэлгүүр: <http://localhost:3000>
-
-## Жинхэнэ датасеттэй ажиллуулах
-
-> [!WARNING]
-> Өмнө нь датасетгүй горимоор ажиллуулсан бол **эхлээд** вэб, API-г зогсоогоод доорх тушаалуудыг ажиллуулна.
-> `make infra-reset` өгөгдлийн санг **бүхэлд нь устгана**.
->
-> ```bash
-> make infra-reset
-> rm -rf apps/web/.next
-> make infra
-> ```
-
-1. [Fashion Product Images Dataset](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-dataset)-ийг
-   татна (том: ойролцоогоор 25 GB). Лиценз, ашиглах нөхцөлийг нь уншина.
-2. «Ажиллуулах» хэсгийн 1-р алхмыг хийсэн байх ёстой. `.env`-д (`DATASET_DIR`-ийн өмнөх `#`-ийг арилгана):
-
-   ```bash
-   DATASET_DIR=/home/your-name/my-dataset   # styles.csv ба images/ байгаа folder-ийн бүтэн зам
-   EMBEDDER=fashion-clip
-   LOCALIZER=yolo
-   ```
-
-   macOS дээр зам `/Users/your-name/...`, Windows дээр WSL-гүй бол `C:/Users/your-name/...` хэлбэртэй.
-
-3. Барааг ачаална. 8 GB санах ойтой M1 дээр 16–25 минут болно, CPU дээр илүү удна. Турших бол
-   `make ingest ARGS="--limit 500"`.
-
-   ```bash
-   make migrate
-   make ingest
-   ```
-
-4. `make api`, `make web`-ийг хоёр терминалд ажиллуулна. ML загваруудыг (ойролцоогоор 0.8 GB) эхний удаа автоматаар
-   татна.
+Дэлгүүр <http://localhost:3000> хаяг дээр нээгдэнэ.
 
 ## Нэвтрэх
 
 Нэвтрэх хуудас: <http://localhost:3000/login>
 
-- **Шинэ хэрэглэгч:** имэйлээ бичээд «Үргэлжлүүлэх», дараа нь «Имэйлээр код авах» дарна. Кодыг
-  <http://localhost:8025> дээрээс харна. Утасны дугаараар бүртгүүлбэл код `make api` ажиллаж буй терминалын `sms_sent`
-  мөрөнд гарна.
-- **Админ, агуулахын ажилтан:** терминалаас үүсгэнэ. Нууц үгээ мартвал тушаалыг дахин ажиллуулна.
+**Хэрэглэгч**
 
-  ```bash
-  make create-admin EMAIL=admin@example.com
-  make create-warehouse EMAIL=warehouse@example.com
-  ```
+1. Имэйлээ бичээд **Үргэлжлүүлэх** дарна.
+2. **Имэйлээр код авах** дарна.
+3. Кодыг <http://localhost:8025> дээрээс харна. Жинхэнэ имэйл илгээгдэхгүй.
 
-Хөгжүүлэлтэд жинхэнэ мөнгө авахгүй, туршилтын төлбөр гарна.
+Утасны дугаараар бүртгүүлбэл код `make api` ажиллаж буй терминалын `sms_sent` мөрөнд гарна.
 
-## Зогсоох, шинэчлэх, тест
+**Админ ба агуулахын ажилтан**
 
-**Зогсоох:** терминал бүрд `Ctrl+C`, дараа нь `make infra-down` (өгөгдөл үлдэнэ).
-
-**Шинэчлэх** (вэб, API-г зогсоосны дараа):
+Шинэ терминалаас үүсгэнэ. Нууц үгийг (10-аас доошгүй тэмдэгт) хоёр удаа асууна.
 
 ```bash
-git pull
-make install
+make create-admin EMAIL=admin@example.com
+make create-warehouse EMAIL=warehouse@example.com
+```
+
+Нэвтэрсний дараа <http://localhost:3000/admin> руу орно. Нууц үгээ мартвал тушаалыг дахин ажиллуулна.
+
+Төлбөр туршилтынх тул жинхэнэ мөнгө авахгүй.
+
+## Жинхэнэ датасеттэй ажиллуулах
+
+Эхлээд **2. Төслийг ажиллуулах** хэсгийн 1-р алхмыг хийсэн байна. Вэб, API ажиллаж байвал зогсооно.
+
+**1.** [Fashion Product Images Dataset](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-dataset)-ийг
+татаж задална (ойролцоогоор 25 GB). Ашиглах нөхцөлийг нь уншина.
+
+**2.** Өмнө нь хиймэл бараа нэмсэн бол өгөгдлийн санг цэвэрлэнэ.
+
+> [!WARNING]
+> `make infra-reset` өгөгдлийн санг **бүхэлд нь устгана**.
+
+```bash
+make infra-reset
+rm -rf apps/web/.next
+make infra
+```
+
+**3.** `.env` файлд доорх гурван мөрийг тохируулна. `DATASET_DIR`-ийн өмнөх `#`-ийг арилгана.
+
+```bash
+DATASET_DIR=/home/your-name/my-dataset   # styles.csv, images/ хоёр байгаа folder
+EMBEDDER=fashion-clip
+LOCALIZER=yolo
+```
+
+macOS дээр зам `/Users/your-name/...` хэлбэртэй байна.
+
+**4.** Барааг ачаална:
+
+```bash
 make infra
 make migrate
+make ingest
 ```
 
-**Тест** (`make infra`, `make migrate` хийсэн байх):
+Бүх барааг ачаалахад удна. Эхлээд цөөн бараагаар туршиж болно: `make ingest ARGS="--limit 500"`.
 
-```bash
-make test
-make lint
-make typecheck
-```
+**5.** Нэг терминалд `make api`, нөгөөд нь `make web` ажиллуулна.
 
-## Windows (WSL-гүй)
+Эхний удаа ML model-уудыг (ойролцоогоор 0.8 GB) автоматаар татна.
 
-`make` байхгүй тул тушаалуудыг PowerShell дээр шууд ажиллуулна. Хэрэгслүүдийг суулгаад PowerShell-ийг дахин нээнэ:
+## Зогсоох, дахин асаах, шинэчлэх
+
+- **Зогсоох:** терминал бүрд `Ctrl+C` дараад `make infra-down` ажиллуулна. Өгөгдөл устахгүй.
+- **Дахин асаах:** Docker-ийг асааж `make infra` ажиллуулна. Дараа нь хоёр терминалд `make api`, `make web`.
+- **Шинэчлэх:** вэб, API-г зогсоогоод:
+
+  ```bash
+  git pull
+  make install
+  make infra
+  make migrate
+  ```
+
+## Асуудал гарвал
+
+| Асуудал | Шийдэл |
+| --- | --- |
+| `make infra` Docker-той холбогдохгүй | Docker-ийг асааж, бүрэн ачаалахыг нь хүлээнэ |
+| `ImportError: libGL.so.1` | `sudo apt install -y libgl1 libglib2.0-0` |
+| `permission denied ... docker.sock` | `sudo usermod -aG docker $USER` ажиллуулаад, системээс гарч дахин нэвтэрнэ |
+| `port is already allocated` эсвэл `forbidden by its access permissions` | Тэр порт эзлэгдсэн байна. `.env`-д тухайн портыг солино: `POSTGRES_PORT` (хамт `DATABASE_URL`), `REDIS_PORT` (хамт `REDIS_URL`), `MAILPIT_SMTP_PORT` (хамт `SMTP_PORT`), `MAILPIT_UI_PORT` |
+| Бараа харагдахгүй, хуучин бараа харагдана эсвэл 500 алдаа гарна | Вэбийг зогсоож, `rm -rf apps/web/.next` ажиллуулаад дахин асаана |
+| API асаалттай боловч алдаа өгнө | <http://localhost:8000/readyz> хаягийг нээж, аль нь `fail` болсныг харна. Ихэвчлэн `make infra` ажиллуулаагүй байдаг |
+| API-г дахин асаах бүрд нэвтрэлт тасарна | `.env`-ийн `JWT_SECRET`-д 32-оос доошгүй тэмдэгттэй санамсаргүй утга бичнэ |
+| Нэг компьютерт төслийн хоёр хуулбар байна | Хоёулаа **нэг өгөгдлийн санг** ашиглана. Салгах бол хоёр дахь хуулбарт `make infra`-аас өмнө `cp .env.example .env` хийнэ. Дараа нь `.env`-д `COMPOSE_PROJECT_NAME=angel2` нэмж, портуудыг солино |
+
+## WSL-гүй Windows
+
+Windows дээр `make` байхгүй тул тушаалуудыг PowerShell-д шууд бичнэ. Энэ замыг өгөгдлийн сантай нь бүтнээр нь хараахан
+туршаагүй.
+
+<details>
+<summary><b>PowerShell тушаалуудыг харах</b></summary>
+
+**Программуудыг суулгах.** Дараа нь PowerShell-ийг дахин нээнэ.
 
 ```powershell
 winget install --id Git.Git -e
@@ -194,51 +225,72 @@ winget install --id astral-sh.uv -e
 winget install --id Docker.DockerDesktop -e
 ```
 
-Дээрх `make` тушаалуудын оронд эхний хүснэгтийнхийг төслийн үндсэн folder-оос ажиллуулна:
+**Төслийг татаж суулгах.** Эхлээд Docker Desktop-ийг асаана.
+
+```powershell
+git clone https://github.com/Iluminimal/Image-Based-Similar-Clothing-Product-Recommendation-System.git
+cd Image-Based-Similar-Clothing-Product-Recommendation-System
+cd apps/api; uv sync
+cd ../web; npm ci
+cd ../..
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+docker compose -f infra/docker-compose.dev.yml --env-file .env up -d --wait
+notepad .env
+```
+
+`.env` дотор `EMBEDDER=fake`, `LOCALIZER=whole` болгож хадгална.
+
+**API асаах**
+
+```powershell
+cd apps/api
+uv run alembic upgrade head
+uv run python ../../scripts/seed_e2e.py
+uv run uvicorn angel.main:create_app --factory --reload --reload-dir src --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+**Вэб асаах.** Шинэ PowerShell нээж, төслийн folder дотроо:
+
+```powershell
+cd apps/web
+npm run dev
+```
+
+**Бусад тушаал.** Дээрх хэсгүүдэд `make` гарвал оронд нь эдгээрийг бичнэ.
+
+Төслийн үндсэн folder дотор:
 
 | `make` | PowerShell |
 | --- | --- |
-| `install` | `cd apps/api; uv sync; cd ../web; npm ci; cd ../..` |
-| `infra` | `if (!(Test-Path .env)) { Copy-Item .env.example .env }; docker compose -f infra/docker-compose.dev.yml --env-file .env up -d --wait` |
+| `infra` | `docker compose -f infra/docker-compose.dev.yml --env-file .env up -d --wait` |
 | `infra-down` | `docker compose -f infra/docker-compose.dev.yml --env-file .env down` |
 | `infra-reset` (өгөгдлийг устгана) | `docker compose -f infra/docker-compose.dev.yml --env-file .env down -v` |
-| `web` | `cd apps/web; npm run dev` |
 
-Дараах тушаалуудыг `apps/api` folder-оос:
+`apps/api` folder дотор:
 
 | `make` | PowerShell |
 | --- | --- |
-| `migrate` | `uv run alembic upgrade head` |
-| `seed-e2e` | `uv run python ../../scripts/seed_e2e.py` |
-| `api` | `uv run uvicorn angel.main:create_app --factory --reload --reload-dir src --host 127.0.0.1 --port 8000 --no-access-log` |
-| `ingest` | `uv run python ../../scripts/ingest.py` (турших бол `--limit 500` нэмнэ) |
 | `create-admin` | `uv run python -m angel.cli.admin create-admin --email admin@example.com` |
 | `create-warehouse` | `uv run python -m angel.cli.admin create-warehouse --email warehouse@example.com` |
+| `ingest` | `uv run python ../../scripts/ingest.py` (цөөнөөр туршвал `--limit 500` нэмнэ) |
 
-`.env`-ийг `notepad .env` гэж нээнэ. `rm -rf apps/web/.next`-ийн оронд `Remove-Item -Recurse -Force apps/web/.next`.
-Бусад тушаалын жинхэнэ хэлбэрийг [`Makefile`](Makefile)-аас харна.
+- `rm -rf apps/web/.next`-ийн оронд `Remove-Item -Recurse -Force apps/web/.next` бичнэ.
+- `.env` дэх замыг `/` ашиглан бичнэ: `C:/Users/your-name/my-dataset`.
 
-## Түгээмэл асуудал
+</details>
 
-| Асуудал | Шийдэл |
-| --- | --- |
-| `make infra` Docker-той холбогдохгүй | Docker Desktop-ийг нээж, бүрэн асахыг хүлээнэ |
-| `ImportError: libGL.so.1` (Linux, WSL) | `sudo apt install -y libgl1 libglib2.0-0` |
-| `permission denied ... docker.sock` (Linux) | `sudo usermod -aG docker $USER` ажиллуулаад, системээс гарч дахин нэвтэрнэ |
-| `forbidden by its access permissions` (Windows) | Windows тэр портыг нөөцөлсөн байна. Дараагийн мөрийн дагуу портыг солино |
-| `port is already allocated` | `.env`-д портыг (`POSTGRES_PORT`, `REDIS_PORT`, `MAILPIT_SMTP_PORT`) сольж, `DATABASE_URL`, `REDIS_URL`, `SMTP_PORT`-ыг тааруулна. Имэйл үзэх порт: `MAILPIT_UI_PORT` |
-| <http://localhost:8000/readyz> 503 буцаана | Хариунаас аль шалгалт `fail` болсныг харна. Ихэвчлэн `make infra` ажиллаагүй байдаг |
-| Бараа харагдахгүй, хуучин бараа харагдана эсвэл 500 алдаа гарна | Вэбийг зогсоож, `rm -rf apps/web/.next` хийгээд дахин асаана |
-| API дахин асах бүрд системээс гарна | `.env`-ийн `JWT_SECRET`-д 32 ба түүнээс урт санамсаргүй утга өгнө |
+## Дэлгэрэнгүй
 
-Бусад тохиргоо: [`.env.example`](.env.example). Серверт байршуулах: [`docs/deploy.md`](docs/deploy.md). Бусад баримт:
-[`docs/`](docs/README.md). Кодын тайлбарыг folder бүрийн `README.md`-ээс үзнэ.
+- Бүх тохиргоо: [`.env.example`](.env.example)
+- Хөгжүүлэлт ба тест: [`docs/development.md`](docs/development.md)
+- Серверт байршуулах: [`docs/deploy.md`](docs/deploy.md)
+- Бусад баримт: [`docs/`](docs/README.md). Кодын тайлбар folder бүрийн `README.md`-д бий.
 
 ## Лиценз
 
 Энэ repo-ийн код [MIT](LICENSE) лицензтэй.
 
-- Датасет repo-д ороогүй. Дэлгэцийн зургуудад түүний (Kaggle, paramaggarwal) барааны зураг харагдана. Ашиглахын өмнө
-  нөхцөлийг нь шалгана.
-- Нийтлэгчдийнх нь зааснаар FashionCLIP загвар MIT, YOLOv8m_fashion загвар Apache-2.0 лицензтэй.
+- Датасет repo-д ороогүй. Дэлгэцийн зургуудад тэр датасетын (Kaggle, paramaggarwal) барааны зураг харагдана. Ашиглахын
+  өмнө нөхцөлийг нь шалгана.
+- Нийтлэгчдийнх нь зааснаар FashionCLIP model MIT, YOLOv8m_fashion model Apache-2.0 лицензтэй.
 - Ultralytics сан AGPL-3.0 эсвэл арилжааны лицензтэй.

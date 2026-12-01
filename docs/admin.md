@@ -339,7 +339,7 @@ payment ids.
   hand-built orders, customers, suspending, stock, access), `test_reviews_api.py` (below), `test_demo_seed.py` (the data is
   consistent, repeatable and removable), `test_admin_units.py`.
 * Web: `src/features/admin/*.test.ts(x)` (gate, nav, dashboard, orders and their dialogs, customers, reviews,
-  list parameters, the figures' arithmetic), `components/shop-chrome.test.tsx`, `features/auth/landing.test.ts`.
+  list parameters, the figures' arithmetic), `components/layout/shop-chrome.test.tsx`, `features/auth/landing.test.ts`.
 * End to end (run as an administrator and as a warehouse worker, `make e2e` creates both): `apps/web/e2e/admin.spec.ts` and `admin-panel.spec.ts`; accessibility sweeps in `a11y.spec.ts`; see
   `docs/e2e.md`.
 

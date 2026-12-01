@@ -59,8 +59,7 @@ whose browser prefers English is offered it by the banner. The currency follows 
   admin-only select), `ui/checkbox`, `ui/form-alert` (the one-line error above a form) and `Field`. Do not restyle them with
   `h-11 rounded-xl`-type overrides; use `size`/`variant`. Text uses the `type-*` scale (`type-body` 17px, `type-caption` 14px,
   `type-fine` 12px), not `text-sm`/`text-[…rem]`; status colours are tokens (`success`, `warning`, `warning-foreground`, `star`,
-  `destructive-text`) so dark mode needs no per-component overrides. Focus rings are `ring-3 ring-ring/50` everywhere. There is
-  no decorative motion beyond the page transitions (no fly-to-cart, no counting numbers).
+  `destructive-text`) so dark mode needs no per-component overrides. Focus rings are `ring-3 ring-ring/50` everywhere.
 * End-to-end tests read English, so `playwright.config.ts` and every context a spec creates carry an `NEXT_LOCALE=en`
   cookie (`e2e/support/locale.ts`); `e2e/language.spec.ts` covers the Mongolian default.
 
@@ -120,28 +119,17 @@ whose browser prefers English is offered it by the banner. The currency follows 
 
 ## The home page
 
-apple.com's home: tiles edge to edge, 12px apart, each a centred headline, a line of text, one or two pill buttons and a
-picture, in the sizes measured on the live site (56px headline and 692px on the first tile, 40px and 580px on the others). It
-holds what a shop needs and nothing more. (There is no announcement bar above the header.) Nothing on it is invented: no
-discounts, ratings or "best sellers" (the dataset has none); every product, figure and sentence is real.
+The home page has a Stripe / Linear look of its own: `styles/home.css` (scoped to `.home`) and the Geist font. It is light
+by default and dark when the visitor chooses Dark or System. `app/page.tsx` puts the sections together; their code is in
+`features/home/`. Every product on it comes from the catalogue.
 
-| Tile or section | What it is |
+| Section | What it is |
 | --- | --- |
-| Hero (`hero.tsx`, a `Tile`) | "Shop by photo.", the "Search with a photo" button (opens the photo picker) and "Shop new arrivals"; under them three real photos (newest in stock footwear, women's and men's apparel). The headline is plain text, never hidden: it is what the page is measured on |
-| Departments (`departments.tsx`) | Women and Men side by side, Kids across the full width: the name, one line, "Shop women" and a photo that bleeds off the bottom (each department's second-newest piece, so the hero's photos are not repeated) |
-| Photo search (`photo-tile.tsx`) | the one black tile: what the shop does differently, and the button to try it |
-| New arrivals (`shelves.tsx`) | the one shelf of products: the newest in stock, with "Shop all" |
-| Recently viewed | per browser, absent on a first visit (below) |
-
-**Motion** (all CSS, transform and opacity only, no script; measured: Lighthouse performance 93 on the home page, CLS 0, TBT 25 ms):
-the tiles' words and pictures settle in as they scroll into view (`.tile-copy`, `.tile-photo`: scroll-driven
-`view()` timelines, which run on the compositor), and the first tile's three photos rise once on load (`.photo-rise`, 900 ms,
-110 ms apart). The first tile's headline is never animated. Browsers without scroll-driven animations, and visitors with
-reduced motion, simply see everything in place.
-
-Removed as unnecessary: the pinned scroll story ("How it works"), the drifting collage, the category pills, the "Under $25"
-and "<type> for <department>" shelves, the drop zone on a dark band (the photo button opens the same picker) and the trust
-strip.
+| Hero (`hero.tsx`) | a badge, a large headline, one line of text and two buttons: "Try it now" (jumps to the demo) and "Browse new", over a soft gradient, with no photos. The headline is plain text and never hidden |
+| Live demo (`demo.tsx`, `live-search.tsx`) | photo search that works on the page: drop, choose, paste or take a photo, or pick a sample from the catalogue. Each garment found gets a numbered frame, with similar products beside it. The photo is never stored |
+| Trending (`trending.tsx`, `trending-tabs.tsx`) | the most popular products for Women, Men and Kids, switched with tabs |
+| New arrivals (`shelves.tsx`) | the newest products in stock, with "Shop all" |
+| Recently viewed (`recently-viewed.tsx`) | per browser, absent on a first visit (below) |
 
 * **Recently viewed** is per browser: product pages record the last 12 products they showed in `localStorage`
   (`features/catalog/recently-viewed.ts`, `RecordView`); the shelf reads it with `useSyncExternalStore` and is absent on a
@@ -203,7 +191,7 @@ final value at once in tests (a test of an animation stubs `matchMedia` itself).
 
 | Where | What |
 | --- | --- |
-| Add to cart (`features/cart`) | the button becomes a check mark (`Added`), a copy of the photo flies to the cart icon (`fly-to-cart.ts`, Web Animations, no library) which bounces, then the Bag opens; a missing size shakes and takes focus |
+| Add to cart (`features/cart`) | the button becomes a check mark (`Added`), a copy of the photo flies to the bag button (`components/motion/fly-to-bag.ts`, Web Animations, no library) and the Bag opens; a missing size shakes and takes focus |
 | Bag panel and `/cart` | a solid full-height page like apple.com's Bag (`features/cart/bag-panel.tsx`), under the bar from md up (a dialog that is not modal there, so the bar stays usable; modal and full-screen on a phone), closes with the bag button, Escape or, on a phone, the X; with a My profile list under the items, the new line glows, free-shipping progress from `GET /checkout/shipping-methods`, totals and quantities count (`AnimatedNumber`, `AnimatedPrice`), **Undo** (an in-cart bar, not a toast: a toast is outside the open modal and out of reach of screen readers), **Save for later** moves a line to the wishlist |
 | Product page | gallery cross-fades between photos, zooms around the mouse pointer, swipes on touch (ready for several photos); Product details and Delivery are `<details>` that slide (`Disclosure`; Delivery reads the real shipping methods); the card photo grows into the gallery (a named view transition, set by CSS on the hovered or focused card, `.press-card` in `globals.css`) |
 | Cards | press feedback, the wishlist heart bursts when filled |
@@ -234,8 +222,8 @@ repeated what the header already offered.
 
 **Lessons**: a `loading.tsx` above `/products/[id]` makes the product page stream, which turns its canonical-URL `permanentRedirect`
 into a client-side redirect (two session refreshes in a row, the second rejected as a replay); a server component can neither pass
-a function to a client component nor use `dynamic(..., { ssr: false })`; route-specific CSS (`features/home/story.css`,
-`features/catalog/zoom.css`, `components/ui/disclosure.css`) is imported by the component that uses it, so other pages do not
+a function to a client component nor use `dynamic(..., { ssr: false })`; route-specific CSS (`features/catalog/zoom.css`,
+`components/ui/disclosure.css`) is imported by the component that uses it, so other pages do not
 download it; the product-card link is plain CSS rather than a client component (a client component per card is hydrated and
 serialised once per card).
 
@@ -414,7 +402,7 @@ Contrast ratios were computed from the OKLCH values, not guessed (the colours ar
 
 Measured with Lighthouse 13.5 (`scripts/lighthouse.mjs`, `make lighthouse`): mobile preset, simulated slow 4G and 4x CPU,
 production build (`make web-prod`), API and database on the same machine, **median of 5 runs** (the spread was 91 to 93
-for home). "Before" is the same script on the commit before this pass (`docs/perf/lighthouse-before.json`, 3 runs).
+for home). "Before" is the same script on the commit before this pass (3 runs).
 
   | Page | Before | After | A11y | Best practices | SEO | LCP | First-load JS | Transfer |
   | --- | --- | --- | --- | --- | --- | --- | --- | --- |

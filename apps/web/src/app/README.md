@@ -7,5 +7,4 @@ Folder бүр нэг URL. Энд зөвхөн чиглүүлэлт ба хууд
 - `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx` нь Next.js-ийн тусгай файлууд.
 - `admin/layout.tsx` ажилтан биш хүнийг админ хэсэгт оруулахгүй (жинхэнэ хамгаалалт API талд).
 
-**Хуудас нэмэх:** `app/<url>/page.tsx`. Next.js-ийн энэ хувилбар өмнөхөөсөө ялгаатай тул эхлээд
-`node_modules/next/dist/docs/`-ыг шалгана.
+**Хуудас нэмэх:** `app/<url>/page.tsx` файл үүсгэнэ.

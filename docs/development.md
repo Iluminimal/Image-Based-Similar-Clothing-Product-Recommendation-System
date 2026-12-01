@@ -5,7 +5,7 @@ conventions, troubleshooting and CI.
 
 The API and web app run natively (not in Docker) so PyTorch can use Apple MPS on a Mac; on Windows and Linux the
 locked PyTorch build runs on the CPU. Docker is used only for the data services. Setup for each operating system, and
-the PowerShell commands to use without `make`, are in the [README](../README.en.md#requirements).
+the PowerShell commands to use without `make`, are in the [README](../README.en.md#1-install-the-tools).
 
 ## Commands
 
@@ -45,8 +45,12 @@ unreachable.
 
 ## Configuration
 
-All settings come from environment variables; defaults match `.env.example`. `make infra` copies it
-to `.env` (git-ignored) on first run. The API reads `.env` from the repository root.
+All settings come from environment variables, and `.env.example` lists them with a comment each. `make infra` copies
+it to `.env` (git-ignored) on first run. It differs from the code's defaults where local development needs it:
+`PAYMENTS_MODE=offline`, and email goes over SMTP to Mailpit.
+
+The API reads `.env` from the repository root. **The web app does not**: it reads `apps/web/.env.local` (see
+`apps/web/.env.example`), and needs no file at all for local development.
 
 | Variable | Default | |
 | --- | --- | --- |

@@ -1,10 +1,15 @@
-# API image-ийн build context нь репозиторийн root (`docker build -f apps/api/Dockerfile .`).
+# API-ийн Docker image build хийхдээ Docker-т илгээхгүй файлууд. Build нь repo-гийн үндсэн folder-оос явдаг:
+# docker build -f apps/api/Dockerfile .
+
 .git
 .github
-.claude
+
+# нууц тохиргоо
 .env
 .env.*
 !.env.example
+
+# API-ийн image-д хэрэггүй хэсгүүд
 apps/web
 apps/api/.venv
 apps/api/tests
@@ -12,8 +17,12 @@ apps/api/.pytest_cache
 apps/api/.mypy_cache
 apps/api/.ruff_cache
 **/__pycache__
-data
-models
 docs
 infra
+
+# өгөгдөл, ML model, өгөгдлийн сангийн хуулбар
+data
+models
 backups
+*.dump
+*.tgz

@@ -1,48 +1,61 @@
-# OS / editor
-.claude/
-.DS_Store
-.idea/
-.vscode/
-*.swp
+# Git-д оруулахгүй файлууд. Шинэ дүрмийг тохирох хэсэгт нь бичнэ.
 
-# env (real values never committed)
+# --- нууц мэдээлэл ---
+# Жинхэнэ тохиргоо, түлхүүрийг хэзээ ч commit хийхгүй. Зөвхөн жишээ (`.example`) файл орно.
 .env
 .env.*
 !.env.example
 !.env.prod.example
+*.pem
 
-# python
+# --- өгөгдлийн сангийн хуулбар ---
+# `make backup` болон docs/deploy.md-ийн тушаалууд үүсгэдэг. Дотор нь хэрэглэгчдийн мэдээлэл байдаг.
+backups/
+*.dump
+*.tgz
+
+# --- датасет ба ML model ---
+# Хэт том тул repo-д оруулахгүй. Model-уудыг апп өөрөө татдаг.
+/data/
+/models/
+*.pt
+*.safetensors
+*.bin
+*.npy
+
+# --- тушаалаар дахин үүсгэж болох файл ---
+# make openapi
+docs/openapi.json
+# make benchmark
+docs/perf/embeddings/
+
+# --- Python ---
+.venv/
 __pycache__/
 *.py[cod]
-.venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .coverage
 htmlcov/
 
-# node / next
+# --- вэб (Node.js, Next.js) ---
 node_modules/
 .next/
 out/
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+npm-debug.log*
 
-# ML / data (never committed)
-*.pt
-*.safetensors
-*.bin
-*.npy
-/data/
-/models/
-docs/openapi.json
-# benchmark-ийн embedding кэш (make benchmark)
-docs/perf/embeddings/
+# --- Playwright тестийн тайлан ---
+test-results/
+playwright-report/
+blob-report/
 
-# local, non-repository material
-docs/thesis/
-
-# AI туслахын дотоод заавар: зөвхөн энэ компьютерт үлдэнэ (`next dev` AGENTS.md-г өөрөө үүсгэдэг).
-CLAUDE.md
-apps/web/AGENTS.md
+# --- үйлдлийн систем ба editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

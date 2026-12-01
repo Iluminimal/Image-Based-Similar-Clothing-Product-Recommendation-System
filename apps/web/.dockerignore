@@ -1,14 +1,22 @@
+# Вэбийн Docker image build хийхдээ Docker-т илгээхгүй файлууд.
+# `e2e/`, `playwright.config.ts`-ийг энд бүү нэм: `next build` тэдгээрийн төрлийг шалгадаг.
+
+# image дотор шинээр суулгаж, build хийнэ
 node_modules
 .next
 out
 coverage
-test-results
-# e2e/ ба playwright.config.ts-ийг `next build`-ийн tsc шалгадаг тул орхихгүй.
-playwright-report
 *.tsbuildinfo
 next-env.d.ts
+
+# тестийн тайлан
+test-results
+playwright-report
+
+# нууц тохиргоо
 .env
 .env.*
 !.env.example
+
 Dockerfile
 .dockerignore

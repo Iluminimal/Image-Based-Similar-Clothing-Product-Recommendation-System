@@ -1,173 +1,189 @@
-# Admin area
+# Удирдлагын хэсэг
 
-The shop's back office: a dashboard, orders through their whole life (ship, deliver, cancel, refund, notes), the
-catalogue, stock, customers and review moderation. Two staff roles share it (see "Who can do what"): the **administrator**
-runs the shop, the **warehouse worker** (агуулахын ажилтан) looks after the products, the stock and the shipping. API under `/api/v1/admin` (interactive docs: `/api/v1/docs`), UI under
-`/admin`. The customer-facing side of orders and reviews is in `docs/commerce.md`.
+Дэлгүүрийн back office: самбар, захиалгын бүтэн амьдралын мөчлөг (илгээх, хүргэх, цуцлах, буцаах, тэмдэглэл), каталог,
+үлдэгдэл, хэрэглэгч, сэтгэгдлийн хяналт. Хоёр ажилтны эрх хуваалцана ("Хэн юу хийж чадах вэ"-г үзнэ): **админ**
+дэлгүүрийг удирдана, **агуулахын ажилтан** бараа, үлдэгдэл, илгээлтийг хариуцна. API `/api/v1/admin` дор (интерактив
+баримт: `/api/v1/docs`), UI `/admin` дор. Захиалга, сэтгэгдлийн хэрэглэгчийн тал [`commerce.md`](commerce.md)-д.
 
-## Getting a staff account, and signing in
+## Ажилтны account ба нэвтрэх
 
-Registering through the app always creates a customer. The only way to get an administrator or a warehouse worker is the
-command line, so there is no sign-up form to attack:
+Апп-аар бүртгүүлэхэд үргэлж хэрэглэгч үүснэ. Админ, агуулахын ажилтныг зөвхөн command line-аар үүсгэдэг. Ажилтан бүртгэх
+form байхгүй тул халдагч түүгээр орж чадахгүй:
 
 ```bash
-make create-admin EMAIL=you@example.com             # asks for a password (twice, not echoed)
-make create-admin EMAIL=you@example.com ARGS=--keep-password   # promote an existing account, keep its password
-ADMIN_PASSWORD=... make create-admin EMAIL=...      # non-interactive (CI); never pass a password as an argument
+make create-admin EMAIL=you@example.com             # нууц үгийг асууна (хоёр удаа, дэлгэцэнд харагдахгүй)
+make create-admin EMAIL=you@example.com ARGS=--keep-password   # байгаа account-ыг админ болгож, нууц үгийг нь хэвээр үлдээнэ
+ADMIN_PASSWORD=... make create-admin EMAIL=...      # асуулгүй (CI); нууц үгийг argument-аар хэзээ ч бүү өг
 cd apps/api && uv run python -m angel.cli.admin revoke-admin --email you@example.com
 
-make create-warehouse EMAIL=worker@example.com      # the same for a warehouse worker (same flags and ADMIN_PASSWORD)
+make create-warehouse EMAIL=worker@example.com      # агуулахын ажилтанд мөн адил (ижил сонголт, ADMIN_PASSWORD)
 cd apps/api && uv run python -m angel.cli.admin revoke-warehouse --email worker@example.com
 ```
 
-Staff sign in with their password only (no one-time codes, no Google), optionally or, in production, necessarily with
-two-factor sign-in; see "Staff sign-in" in [`accounts.md`](accounts.md). The commands mark the email as verified. Promoting an
-account or giving it a new password **ends the logins it already had**, and an account without a password cannot be promoted
-with `--keep-password` (it could never sign in). `make reset-2fa EMAIL=...` clears two-factor sign-in for someone who lost their
-phone and recovery codes.
+* Ажилтан зөвхөн нууц үгээрээ нэвтэрнэ (нэг удаагийн код, Google байхгүй). Хоёр шатлалт нэвтрэлт хөгжүүлэлтэд заавал
+  биш, production-д заавал ([`accounts.md`](accounts.md), "Ажилтны нэвтрэлт").
+* Тушаалууд имэйлийг баталгаажсан гэж тэмдэглэнэ. Account-ын эрхийг өсгөх эсвэл шинэ нууц үг өгөхөд **өмнөх бүх
+  нэвтрэлт дуусна**. Нууц үггүй account-ыг `--keep-password`-оор ажилтан болгох боломжгүй (хэзээ ч нэвтэрч чадахгүй).
+* `make reset-2fa EMAIL=...` утас болон сэргээх кодоо алдсан хүний хоёр шатлалт нэвтрэлтийг арилгана.
+* Хоёр тушаал хоёулаа account-ыг гуйсан эрх рүү нь шилжүүлнэ: админы имэйл дээр `create-warehouse` ажиллуулбал
+  агуулахын эрхтэй болно (эсрэгээрээ ч адил). `revoke-*` хэрэглэгч болгоно.
 
-Both commands turn the account into the role you ask for, so `create-warehouse` on an administrator's email moves them
-to the warehouse role (and the other way round). `revoke-*` turns either back into a customer.
+Тодорхой хуудас хүсээгүй ажилтан нэвтэрмэгц өөрийн нүүр `/admin` дээр очно: админд дэлгүүрийн самбар, агуулахын
+ажилтанд агуулахын самбар. Өөр газар явж байсан (`?next=/cart`) бол тийшээ очно. Дүрэм нь `features/auth/`-ийн
+`landingPath` / `staffHome`.
 
-A staff member who signs in (password form, register form or Google) and did not ask for a particular page lands on
-their own home: `/admin` for both. The administrator gets the shop dashboard, the warehouse worker the warehouse board (see
-"Dashboard" and "The warehouse board"); one who was headed somewhere else (`?next=/cart`) still goes there. Customers land where they always
-did. The rule is `landingPath` / `staffHome` in `features/auth/` for the forms and `OAuthService.complete` for Google
-(which sends both roles to `/admin`).
+`users.role` нь `customer`, `admin`, `warehouse` (CHECK constraint). Эрхийг **admin хүсэлт бүрд өгөгдлийн сангаас
+уншдаг**, access token-д хуулдаггүй. Тиймээс эрх хасах, идэвхгүй болгох нь дуусаагүй token-тай хүнд ч тэр даруй
+үйлчилнэ. Эрхийг `core/deps.py`-ийн `require_roles(...)` шийдэж, гурван dependency өгнө: `AdminDep` (админ),
+`WarehouseDep` (агуулахын ажилтан), `StaffDep` (аль нь ч). Бүгд хүчинтэй token-гүй (эсвэл идэвхгүй account) бол 401,
+эрх буруу бол 403 (`urn:angel:problem:forbidden`) хариулна. Admin router (`api/v1/admin/__init__.py`) бүх зүйлийн өмнө
+rate limit, `StaffDep`, `no-store` тавина. Хэрэглэгч, сэтгэгдэл, тоон үзүүлэлт, түүх, export хэсэг дээр нь
+`get_current_admin` нэмдэг. Бараа, захиалга, агуулахын самбарын endpoint эрхээ өөрөө нэрлэнэ. Admin route тусдаа rate
+limit-тэй (`RATE_LIMIT_ADMIN`, анхдагчаар хаяг тус бүрээс минутад 120). Ажилтан сагс, checkout ашиглахгүй
+(`forbid_staff_shopping`), хоёр эрхийн аль нь ч «Миний мэдээлэл»-ээс өөрийн account-ыг устгаж чадахгүй. Тэдний account цэс, tab,
+footer зөвхөн «Миний мэдээлэл»-ийг харуулна: захиалга, хадгалсан бараа, хаяг, сагс нь худалдан авагчийнх (`features/auth/`-ийн
+`accountLinks`, `ShopperOnly`).
 
-`users.role` is `customer`, `admin` or `warehouse` (a CHECK constraint). The role is **read from the database on every
-admin request** and is never copied into the access token, so demoting or deactivating someone takes effect immediately,
-even for a token that has not expired. Access is decided by `require_roles(...)` in `core/deps.py`, which gives three
-dependencies: `AdminDep` (administrator), `WarehouseDep` (warehouse worker) and `StaffDep` (either). All of them answer 401
-without a valid token (or for a deactivated account) and 403 (`urn:angel:problem:forbidden`) for the wrong role. The admin
-router (`api/v1/admin/__init__.py`) puts the rate limit, `StaffDep` and `no-store` in front of everything; the customers,
-reviews, stats, audit and export sections add `get_current_admin` on top, and the products, orders and fulfilment-board
-endpoints name their own role.
-Admin routes also have their own rate limit (`RATE_LIMIT_ADMIN`, default 120 per minute per client address). Staff cannot
-use the cart or checkout (`forbid_staff_shopping`), and neither role can delete its own account from the profile page.
-Their account menu, account tabs and the footer show the profile only: orders, wishlist, addresses and the bag are for
-shoppers (`accountLinks` and `ShopperOnly` in `features/auth/`).
+### Хэн юу хийж чадах вэ
 
-### Who can do what
-
-| | administrator | warehouse worker |
+| | админ | агуулахын ажилтан |
 | --- | --- | --- |
-| Look at products, categories, stock | yes (read-only) | yes |
-| Create, edit, replace the photo, stop or resume selling, delete a product, set stock | no (403) | **yes** |
-| Look at orders | yes | yes |
-| Ship, deliver | no (403) | **yes** |
-| Cancel, refund, internal notes | **yes** | no (403) |
-| Approve or decline a customer's request | **yes** | no (403) |
-| Record that returned goods arrived (and whether they go back in stock) | no (403) | **yes** |
-| Customers, reviews, dashboard figures, activity log, CSV exports | **yes** | no (403) |
-| The warehouse board (`GET /admin/fulfillment`) | yes | **yes** |
+| Бараа, ангилал, үлдэгдэл үзэх | тийм (зөвхөн үзэх) | тийм |
+| Бараа үүсгэх, засах, зураг солих, зарахаа болих ба үргэлжлүүлэх, устгах, үлдэгдэл тохируулах | үгүй (403) | **тийм** |
+| Захиалга үзэх | тийм | тийм |
+| Илгээх, хүргэсэн гэж тэмдэглэх | үгүй (403) | **тийм** |
+| Цуцлах, төлбөр буцаах, дотоод тэмдэглэл | **тийм** | үгүй (403) |
+| Хэрэглэгчийн хүсэлтийг зөвшөөрөх, татгалзах | **тийм** | үгүй (403) |
+| Буцаасан бараа ирснийг бүртгэх (үлдэгдэлд буцаах эсэх) | үгүй (403) | **тийм** |
+| Хэрэглэгч, сэтгэгдэл, самбарын тоо, үйлдлийн журнал, CSV | **тийм** | үгүй (403) |
+| Агуулахын самбар (`GET /admin/fulfillment`) | тийм | **тийм** |
 
-The split is the point: whoever handles the goods records what happens to them, and whoever handles the money and the
-customers does not touch the shelves. Every change by staff is written to the **activity log** (see below) and logged with
-the actor's id, and the order timeline records who shipped or delivered. The warehouse worker's sidebar has the board,
-Orders and Products; their badges come from the board's own numbers (orders to ship, products sold out or running low)
-because the dashboard query is the administrator's.
+Хуваарилалтын гол санаа: бараатай харьцдаг хүн түүнд юу болсныг бүртгэнэ, мөнгө ба хэрэглэгчтэй харьцдаг хүн агуулахын
+бараанд хүрэхгүй. Ажилтны өөрчлөлт бүрийг **үйлдлийн журналд** (доор) болон гүйцэтгэгчийн id-тай log-д бичнэ. Захиалгын
+цагийн хэлхээс хэн илгээж, хүргэснийг хадгална. Агуулахын ажилтны хажуугийн цэсэнд самбар, захиалга, бараа бий. Цэсний
+тоон тэмдэг самбарын өөрийн тооноос авна (илгээх захиалга, дууссан эсвэл цөөрсөн бараа), учир нь dashboard-ын query
+админых.
 
-## The shell
+## Хүрээ (shell)
 
-`/admin` has its own frame instead of the storefront's, in the style of a macOS window: a translucent sidebar with two groups
-(Store: Dashboard, Orders, Products; People: Customers, Reviews; Oversight: Activity log; a warehouse worker sees only Dashboard, Orders and Products) and number
-badges (orders to ship, products to restock, taken from the dashboard's own stats query for an administrator), a blurred top bar (global search, "View store", the theme toggle and the
-account menu) and white panels on a grey canvas (`admin-canvas` / `admin-surface` in `globals.css`; inverted in dark mode). On
-a phone the sidebar becomes a scrolling strip of pills and lists become cards. On a wider screen a button inside the sidebar,
-beside the logo, collapses the sidebar to a rail of icons for both staff roles (names stay as tooltips and for screen readers, badges
-move to the icon's corner, and the expand button takes the logo's place); the choice is remembered in the browser (`features/admin/sidebar-state.ts`). **⌘K / Ctrl+K** (or `/`, or the search box)
-opens a command palette (`features/admin/command-palette.tsx`, built on `cmdk`): jump to a section, or type two characters or
-more to find an order number, a product or a customer; the results come from the existing `?q=` admin list endpoints, so there
-is no extra API. The storefront's header and footer are not rendered there (`ShopChrome` in the root layout checks the path), so there
-is no shop navigation to get lost in. `AdminGate` shows signed-out visitors the login page (with a way back) and customers
-a "no access" message, and their browser sends no admin request at all; `RoleGate` does the same inside the area for a
-section that belongs to the other staff role (a warehouse worker opening the dashboard, an administrator opening "New product"). That gate is for the visitor's benefit; **the API
-is what enforces access**, and the e2e suite checks both. `/admin` is `noindex`, disallowed in `robots.txt`, and covered by
-the edge proxy's session check.
+`/admin` дэлгүүрийнхээс тусдаа, macOS цонх шиг хүрээтэй:
 
-The brand block at the top-left (mark, "Angel", the role as a small pill) is centred vertically and starts 24px from the edge, the
-same line as the icons and group titles below it.
+* Хагас тунгалаг хажуугийн цэс гурван бүлэгтэй (Дэлгүүр: самбар, захиалга, бараа; Хүмүүс: хэрэглэгч, сэтгэгдэл; Хяналт:
+  үйлдлийн журнал; агуулахын ажилтанд зөвхөн самбар, захиалга, бараа). Тоон тэмдэгтэй (илгээх захиалга, нөхөх бараа).
+* Бүдгэрсэн дээд мөр: ерөнхий хайлт, "дэлгүүр үзэх", өнгөний горим, account цэс. Саарал дэвсгэр дээр цагаан панель
+  (`globals.css`-ийн `admin-canvas` / `admin-surface`; харанхуй горимд урвуу).
+* Утсан дээр цэс гүйдэг товчны мөр, жагсаалт карт болно. Том дэлгэц дээр цэсний доторх, логоны хажуугийн товч хоёр эрхэд
+  цэсийг дүрсний нарийн мөр болгон хумина (нэр нь tooltip ба дэлгэц уншигчид үлдэнэ). Сонголтыг browser санана
+  (`features/admin/sidebar-state.ts`).
+* **⌘K / Ctrl+K** (эсвэл `/`, хайлтын талбар) командын самбар нээнэ (`features/admin/command-palette.tsx`, `cmdk`):
+  хэсэг рүү шилжих, эсвэл 2-оос дээш тэмдэгт бичиж захиалгын дугаар, бараа, хэрэглэгч хайх. Үр дүн байгаа `?q=` admin
+  жагсаалтаас ирдэг тул нэмэлт API байхгүй.
+* Дэлгүүрийн header, footer энд зурагдахгүй (root layout дахь `ShopChrome` замыг шалгана).
+* `AdminGate` нэвтрээгүй зочинд нэвтрэх хуудас (буцах замтай), хэрэглэгчид "эрхгүй" мессеж харуулна. Тэр үед browser
+  нь admin хүсэлт огт явуулахгүй. `RoleGate` нөгөө эрхийн хэсэгт мөн адил (агуулахын ажилтан самбар нээх, админ "шинэ
+  бараа" нээх). Эдгээр gate зөвхөн хэрэглэхэд тухтай болгоно: **эрхийг API хэрэгжүүлнэ**. E2E тест хоёуланг шалгана.
+* `/admin` `noindex`, `robots.txt`-д хориотой, proxy-ийн session шалгалтад хамрагдана.
 
-The admin follows the site's language (Mongolian by default, English from the footer switcher; texts in `messages/*/admin.json`) and
-shows prices in the shop currency (₮), the same as the storefront. Product prices are typed in whole togrog.
+Зүүн дээд брэндийн блок (тэмдэг, "Angel", эрхийн жижиг шошго) босоогоор голлосон, зүүн захаас 24px: доорх дүрс, бүлгийн
+гарчигтай нэг шугамд.
 
-## Dashboard
+Удирдлагын хэсэг сайтын хэлийг дагана (анхдагч монгол, footer-ийн солигчоор англи; бичвэр `messages/*/admin.json`).
+Үнийг дэлгүүрийн валютаар (₮) харуулна. Барааны үнийг бүхэл төгрөгөөр бичнэ.
 
-`GET /admin/stats?days=30` (7, 30, 90 or 365 in the UI; 1 to 366 in the API) and `/admin?days=7`, or a **custom period**:
-`?start=2026-11-01&end=2026-11-25` (both dates, the end inclusive and not in the future, at most 366 days; the UI has two date
-fields; anything invalid falls back to 30 days). Everything is computed from the orders, order items, products and users
-tables: there is no separate reporting store.
+## Самбар
 
-* **Revenue** is the total of orders that are `paid`, `shipped` or `delivered`, **by the day they were paid** (the shop's days, `SHOP_TIMEZONE`, `Asia/Ulaanbaatar` by
-  default; times are stored in UTC). A
-  refunded order is not revenue; a cancelled one never was. **Orders**, **units** and **average order** use the same set.
-* **New customers** are accounts created in the period (administrators and anonymised accounts are left out).
-* Each figure is compared with the **equally long period just before**: "up 12%", "unchanged", "down 40%", or, when there was
-  nothing before, "new" (a percentage of zero would be meaningless).
-* Each figure is a tile (`Stat`) with a small trend line; the chart is drawn by hand (no chart library): a smooth area
-  curve (`RevenueChart`, monotone interpolation so a quiet day never dips below zero) with a hover tooltip, the axis labels as
-  text, and the same numbers as a table under "Show the figures as a table", so it works with a screen reader and does not
-  blur on a phone.
-* Six tiles: revenue, orders, average order, units sold, new customers and **repeat buyers** (buyers with 2 or more orders in
-  the period, of all who bought); the first five carry a trend line over the period's days (`Sparkline`).
-* **Order funnel**: of the orders *placed* in the period, how many were paid, shipped, delivered, cancelled, refunded (each
-  counted by its timestamp, as a share of those placed).
-* **Operations**: orders paid more than `SHIP_SLA_HOURS` (default 24) ago and still not shipped, the average time from payment to
-  shipping, the refund rate (of orders paid in the period) and the cancellation rate (of orders placed). A rate with nothing
-  to divide is `null`, shown as "No data", never as 0%.
-* **Sales by category**: revenue by top-level category, the six biggest and the rest as "Other".
-* **Recent staff activity**: the last eight rows of the activity log.
-* **Needs attention** links to what is waiting: customer requests that need a decision or a refund (`requests_to_handle`),
-  paid orders to ship, orders awaiting payment, products low on stock
-  (`LOW_STOCK_THRESHOLD`, default 5, at or below and not yet sold out) and sold out. Also: recent orders, top products by
-  revenue, the low-stock products.
+`GET /admin/stats?days=30` (UI-д 7, 30, 90, 365; API-д 1-366), `/admin?days=7`, эсвэл **өөрийн хугацаа**:
+`?start=2026-11-01&end=2026-11-25` (хоёул огноо, төгсгөл орно, ирээдүй биш, 366 хоногоос илүүгүй; UI хоёр огнооны
+талбартай; буруу бол 30 хоног). Бүгдийг захиалга, захиалгын мөр, бараа, хэрэглэгчийн хүснэгтээс тооцно. Тусдаа тайлангийн
+сан байхгүй.
 
-### CSV exports
+* **Орлого** бол `paid`, `shipped`, `delivered` захиалгын нийлбэр, **төлөгдсөн өдрөөр** (дэлгүүрийн өдөр,
+  `SHOP_TIMEZONE`, анхдагч `Asia/Ulaanbaatar`; цаг UTC-ээр хадгалагдана). Буцаагдсан захиалга орлого биш, цуцлагдсан нь
+  хэзээ ч байгаагүй. **Захиалга**, **ширхэг**, **дундаж захиалга** ижил багцаас.
+* **Шинэ хэрэглэгч** бол хугацаанд үүссэн account (админ, нэргүй болгосныг тооцохгүй).
+* Тоо бүрийг **өмнөх ижил урттай хугацаатай** харьцуулна: "12% өссөн", "өөрчлөлтгүй", "40% буурсан", өмнө юу ч байгаагүй
+  бол "шинэ" (тэгээс хувь тооцох утгагүй).
+* Тоо бүр жижиг трендийн шугамтай хавтан (`Stat`). Графикийг гараар зурдаг (график сан байхгүй): гөлгөр талбайн муруй
+  (`RevenueChart`, чимээгүй өдөр тэгээс доош унахгүй monotone интерполяци), hover tooltip, тэнхлэгийн бичвэр, ижил тоо
+  "хүснэгтээр харах" дор тул дэлгэц уншигч уншиж, утсан дээр бүдгэрэхгүй.
+* Зургаан хавтан: орлого, захиалга, дундаж захиалга, зарагдсан ширхэг, шинэ хэрэглэгч, **давтан худалдан авагч**
+  (хугацаанд 2-оос дээш захиалгатай нь, бүх худалдан авагчаас). Эхний тав хугацааны өдрүүдийн трендтэй (`Sparkline`).
+* **Захиалгын юүлүүр:** хугацаанд *захиалсан* захиалгаас хэд нь төлөгдсөн, илгээгдсэн, хүргэгдсэн, цуцлагдсан,
+  буцаагдсан (тус бүрийн цагийн тэмдгээр, захиалсны хувиар).
+* **Үйл ажиллагаа:** `SHIP_SLA_HOURS` (24)-ээс өмнө төлөгдөөд илгээгдээгүй захиалга, төлөхөөс илгээх хүртэлх дундаж
+  хугацаа, буцаалтын хувь (хугацаанд төлөгдсөнөөс), цуцлалтын хувь (захиалсны). Хуваах зүйлгүй хувь `null`, "өгөгдөл алга"
+  гэж харагдана, хэзээ ч 0% биш.
+* **Ангиллаар борлуулалт:** дээд ангиллын орлого, хамгийн том зургаа, үлдсэн нь "бусад".
+* **Ажилтны сүүлийн үйлдэл:** үйлдлийн журналын сүүлийн 8 мөр.
+* **Анхаарах зүйл** хүлээж буй ажил руу холбоно: шийдвэр эсвэл буцаалт хүлээсэн хэрэглэгчийн хүсэлт
+  (`requests_to_handle`), илгээх төлсөн захиалга, төлбөр хүлээсэн захиалга, цөөрсөн бараа (`LOW_STOCK_THRESHOLD`, 5; түүнээс
+  бага боловч дуусаагүй) ба дууссан бараа. Мөн сүүлийн захиалга, орлогоор тэргүүлэх бараа, цөөрсөн бараа.
 
-Administrator only. `GET /admin/export/stats` (the same period parameters) is one row per day: date, revenue, currency,
-orders, units, new customers. `GET /admin/export/orders` takes the order list's `q` and `status` and returns **every**
-matching order, newest first. Money is in the currency's main unit as the shop shows it (`127900`, not the stored minor
-units), and `created_at_local` is the shop's local time (`2026-11-26 04:00:00`).
-Both come as UTF-8 with a BOM, so Excel opens Mongolian text correctly, and any text that starts with `=`, `+`, `-` or `@` is
-quoted with a leading `'` so a customer's name cannot become a spreadsheet formula (`core/csv_export.py`). The buttons download through the
-authenticated client, because a plain link would not carry the access token.
+### CSV export
 
-## Stock: available, held, on the shelf
+Зөвхөн админ. `GET /admin/export/stats` (ижил хугацааны параметр) өдөр бүрд нэг мөр: огноо, орлого, валют, захиалга,
+ширхэг, шинэ хэрэглэгч. `GET /admin/export/orders` захиалгын жагсаалтын `q`, `status`-ийг авч таарах **бүх** захиалгыг
+шинэ нь эхэндээ буцаана. Мөнгө дэлгүүрийн харуулдаг үндсэн нэгжээр (`127900`; хадгалдаг бага нэгжээр биш),
+`created_at_local` дэлгүүрийн орон нутгийн цаг (`2026-11-26 04:00:00`). Хоёулаа BOM-той UTF-8 тул Excel монгол бичвэрийг
+зөв нээнэ. `=`, `+`, `-`, `@`-ээр эхэлсэн бичвэрийг урд нь `'` тавьж хамгаалдаг тул хэрэглэгчийн нэр spreadsheet-ийн
+формула болж чадахгүй (`core/csv_export.py`). Товчнууд нэвтэрсэн client-ээр татна, учир нь энгийн холбоос access token
+явуулахгүй.
 
-| Number | Meaning |
+## Үлдэгдэл: боломжтой, захиалагдсан, агуулахад байгаа
+
+| Тоо | Утга |
 | --- | --- |
-| **Available** (`stock_quantity`) | what the store can sell now |
-| **Held** (`committed`) | in orders that are `pending` or `paid` and not yet shipped (computed, never stored) |
-| **On the shelf** (`on_hand`) | the two together: what a person counting the shelf finds |
+| **Боломжтой** (`stock_quantity`) | дэлгүүр одоо зарж чадах |
+| **Захиалагдсан** (`committed`) | `pending` эсвэл `paid` боловч илгээгээгүй захиалгад буй (тооцно, хадгалдаггүй) |
+| **Агуулахад байгаа** (`on_hand`) | хоёрын нийлбэр: агуулахад тоолсон хүний олох тоо |
 
-The warehouse enters the **shelf count** (`PUT /admin/products/{id}/stock {on_hand}`, or `on_hand` in `PATCH`); the API sets
-available = on hand − held. A count below what is held is refused (`409 stock-below-committed` with `committed`): if goods are
-really missing, an order has to be cancelled or refunded first. Counting, checkout, cancelling, shipping and refunding all lock
-the product rows, so a count made at the same moment as a sale or a shipment cannot lose either. The edit form sends the shelf
-count **only when it was changed**, so saving a new name never overwrites stock with the number from when the page was opened.
+* Агуулахын ажилтан **агуулахад байгаа тоог** оруулна (`PUT /admin/products/{id}/stock {on_hand}`, 0-100,000, эсвэл `PATCH`-ийн
+  `on_hand`). API боломжтой = агуулахад байгаа − захиалагдсан гэж тооцно.
+* Захиалагдсан тооноос бага тоог татгалзана (`409 stock-below-committed`, `committed`-тэй): бараа үнэхээр дутсан бол эхлээд
+  захиалгыг цуцлах эсвэл буцаах ёстой.
+* Тоолох, checkout, цуцлах, илгээх, буцаах бүгд барааны мөрийг lock хийдэг тул борлуулалт эсвэл илгээлттэй нэг зэрэг
+  хийсэн тооллого аль нэгийг нь алдахгүй. Тоо зөрүү биш өгсөн утгаар бичигддэг тул хоёр хүн давхар тоолоход нэмэгдэхгүй.
+* Засах form агуулахад байгаа тоог **өөрчилсөн үед л** явуулдаг тул шинэ нэр хадгалахад үлдэгдэл хуудас нээсэн үеийн тоогоор
+  дарагдахгүй.
+* `GET /admin/products?stock=low|out` барааны жагсаалтын "үлдэгдэл" сонголт (бүгд / цөөрсөн / дууссан) ба самбар,
+  цэсний тэмдгийн холбоос (`/admin/products?stock=low`). "Үлдэгдэл багаас" эрэмбэлж шалгана. Тусдаа тооллогын дэлгэц
+  байхгүй: тоог барааны засах хуудсанд оруулна.
+* Үлдэгдэл бараа тус бүрээр, хэмжээгээр биш. Зөвхөн агуулахын ажилтан өөрчилнө, админ тоо, шүүлтүүрийг харах боловч талбар
+  зөвхөн уншигдана. ("Барааг үлдэгдэлд буцаах"-тай төлбөр буцаалт ширхгийг буцаадаг: энэ нь админы захиалгын үйлдэл,
+  гараар хийх өөрчлөлт биш.)
 
-## The warehouse board
+## Агуулахын самбар
 
-`/admin` for a warehouse worker (`GET /admin/fulfillment`, open to both staff roles, with no revenue or customer figures): four
-tiles (to ship, **overdue** against `SHIP_SLA_HOURS`, shipped today with the number delivered, average hours to ship over the
-last 7 days), the **shipping queue** (paid orders, longest waiting first, 15 rows, a late one marked, each linking to the order
-to ship it; pickup orders are tagged, and an order with an open cancellation request is marked and offers View instead of
-Ship), **returns on the way** (approved returns whose goods have not arrived, shown only when there are any), **stock alerts** (sold out and low products, emptiest first, showing how many are held
-for orders, with a field for the shelf count right there) and the
-worker's own last ten actions. It refreshes every minute while the tab is open. "Today" is the shop's day, like the dashboard.
+Агуулахын ажилтны `/admin` (`GET /admin/fulfillment`, хоёр эрхэд нээлттэй, орлого болон хэрэглэгчийн тоогүй):
 
-## Activity log
+* Дөрвөн хавтан: илгээх, `SHIP_SLA_HOURS`-тай харьцуулахад **хугацаа хэтэрсэн**, өнөөдөр илгээсэн (хүргэсэн тоотой),
+  сүүлийн 7 хоногийн илгээх дундаж цаг.
+* **Илгээх дараалал:** төлсөн захиалга, хамгийн удаан хүлээсэн нь эхэндээ, 15 мөр, хоцорсныг тэмдэглэнэ, тус бүр илгээх
+  захиалга руу холбоно. Дэлгүүрээс авах захиалгад шошготой. Цуцлах хүсэлт нээлттэй захиалга тэмдэглэгдэж, "илгээх"-ийн
+  оронд "үзэх" гарна.
+* **Замдаа яваа буцаалт:** зөвшөөрсөн боловч бараа нь ирээгүй буцаалт (байвал л харагдана).
+* **Үлдэгдлийн сануулга:** дууссан, цөөрсөн бараа, хамгийн хоосон нь эхэндээ, захиалагдсан тоотой, агуулахад байгаа тоог тэндээ
+  оруулах талбартай.
+* Ажилтны өөрийн сүүлийн 10 үйлдэл.
 
-Every change by staff is one row of `staff_audit_log` (`models/audit.py`): who (`actor_id`, plus `actor_label` so the name survives
-a deleted account), the action (`product.create|update|image|activate|deactivate|delete|stock`, `order.ship|deliver|cancel|refund|note|approve|decline|receive`),
-the object (`product` id or `order` number) and a small JSON `data` (stock `previous` and `quantity`, the carrier, the reason).
-The row is written **in the same transaction** as the change, so a refused or failed action leaves no trace and a successful one
-cannot lose its row; setting a stock to the value it already has logs nothing. Rows are only ever added and are not pruned yet.
-`GET /admin/audit?actor_id&entity_type&action&page` (administrator) feeds `/admin/activity`: a filterable, paged table in which
-a name, an action or an object links to the matching filter or page.
+Tab нээлттэй үед минут тутам шинэчлэгдэнэ. "Өнөөдөр" самбарын адил дэлгүүрийн өдөр.
 
-## Orders
+## Үйлдлийн журнал
+
+Ажилтны өөрчлөлт бүр `staff_audit_log`-ийн нэг мөр (`models/audit.py`):
+
+* хэн (`actor_id`, account устсан ч нэр үлдэх `actor_label`);
+* үйлдэл (`product.create|update|image|activate|deactivate|delete|stock`,
+  `order.ship|deliver|cancel|refund|note|approve|decline|receive`);
+* объект (`product` id эсвэл `order` дугаар) ба жижиг JSON `data` (үлдэгдлийн `previous`, `quantity`, тээвэрлэгч,
+  шалтгаан).
+
+Мөрийг өөрчлөлттэй **нэг transaction-д** бичдэг тул татгалзсан эсвэл унасан үйлдэл мөр үлдээхгүй, амжилттай нь мөрөө
+алдахгүй. Үлдэгдлийг өмнөх утгаар нь тохируулахад юу ч бичихгүй. Мөрүүд зөвхөн нэмэгдэнэ, одоогоор устгадаггүй.
+`GET /admin/audit?actor_id&entity_type&action&page` (админ) `/admin/activity`-г тэжээнэ: шүүж, хуудаслах хүснэгт, нэр,
+үйлдэл, объект бүр холбогдох шүүлтүүр эсвэл хуудас руу заана.
+
+## Захиалга
 
 ```
 pending ──paid──▶ paid ──ship──▶ shipped ──deliver──▶ delivered
@@ -177,175 +193,200 @@ pending ──paid──▶ paid ──ship──▶ shipped ──deliver──
 cancelled          refunded      refunded               refunded
 ```
 
-One state machine, `services/commerce/order_fulfillment.py`. Each action takes the order's row lock, checks the current state, writes
-an event in the same transaction and then emails the customer. Anything else is a **409**
-(`urn:angel:problem:invalid-order-transition`), so two administrators clicking at once get one result and one error.
+Нэг төлөвийн машин: `services/commerce/order_fulfillment.py`. Үйлдэл бүр захиалгын мөрийн lock авч, одоогийн төлвийг
+шалгаад, event-ийг нэг transaction-д бичиж, дараа нь худалдан авагчид имэйл илгээнэ. Бусад бүх шилжилт **409**
+(`urn:angel:problem:invalid-order-transition`). Тиймээс хоёр админ нэг зэрэг дарахад нэг нь үр дүн, нөгөө нь алдаа авна.
 
-| Endpoint | From | Effect |
+| Endpoint | Аль төлвөөс | Үр дүн |
 | --- | --- | --- |
-| `POST /admin/orders/{n}/ship` `{carrier, tracking_number}` | paid | `shipped_at`, tracking saved, "on its way" email with the number. A **pickup** order takes `{}`: it is *ready for pickup* and the email says where. Sending a carrier for a pickup, or omitting either for a delivery, is a 422 |
-| `POST /admin/orders/{n}/deliver` | shipped | `delivered_at`, "delivered" email (a pickup order: *collected*); the customer can now be invited to review |
-| `POST /admin/orders/{n}/cancel` `{reason?}` | pending | the payment is cancelled at the provider, the stock goes back (`release_order`), email. If the customer paid a moment ago the provider says so and the cancel is refused (409) |
-| `POST /admin/orders/{n}/refund` `{reason, restock}` | paid, shipped, delivered | the **full** amount goes back through `PaymentGateway.refund` (idempotency key derived from the payment), payment and order become `refunded`, the items return to stock if `restock` (product rows locked in id order, like checkout), email |
-| `POST /admin/orders/{n}/notes` `{text}` | any | an internal note |
-| `GET /admin/orders`, `/{n}` | | list with `status_counts` for the tabs; detail with events, shipment, payment |
+| `POST /admin/orders/{n}/ship` `{carrier, tracking_number}` | paid | `shipped_at`, илгээмжийн дугаар хадгалж, "замдаа гарлаа" имэйл. **Дэлгүүрээс авах** захиалга `{}` авна: *авахад бэлэн* болж, имэйл хаанаас авахыг хэлнэ. Pickup-д тээвэрлэгч явуулах эсвэл хүргэлтэд аль нэгийг орхих нь 422 |
+| `POST /admin/orders/{n}/deliver` | shipped | `delivered_at`, "хүргэгдлээ" имэйл (pickup: *авсан*); одоо сэтгэгдэл бичихийг урьж болно |
+| `POST /admin/orders/{n}/cancel` `{reason?}` | pending | provider дээр төлбөрийг цуцалж, үлдэгдлийг буцааж (`release_order`), имэйл. Худалдан авагч дөнгөж төлсөн бол provider үүнийг хэлж, цуцлалт татгалзагдана (409) |
+| `POST /admin/orders/{n}/refund` `{reason, restock}` | paid, shipped, delivered | **бүтэн** дүн `PaymentGateway.refund`-аар (төлбөрөөс гаргасан idempotency key) буцаж, төлбөр, захиалга `refunded` болно, `restock` бол бараа үлдэгдэлд буцна (checkout шиг id-ийн дарааллаар lock), имэйл |
+| `POST /admin/orders/{n}/notes` `{text}` | аль ч | дотоод тэмдэглэл |
+| `GET /admin/orders`, `/{n}` | | tab-уудын `status_counts`-тай жагсаалт; event, илгээлт, төлбөртэй дэлгэрэнгүй |
 
-### Customer requests
+### Хэрэглэгчийн хүсэлт
 
-The customer's side and the rules are in `docs/commerce.md` ("Cancelling and returning").
+Хэрэглэгчийн тал ба дүрэм [`commerce.md`](commerce.md)-д ("Цуцлах ба буцаах хүсэлт").
 
-| Endpoint | Who | Effect |
+| Endpoint | Хэн | Үр дүн |
 | --- | --- | --- |
-| `POST /admin/orders/{n}/requests/{id}/approve` `{note?}` | administrator | cancellation: **full refund at once**, stock back. Return: `approved`, the customer is emailed where to send the goods |
-| `POST …/decline` `{note}` | administrator | from `requested` or `approved`; the note is required and reaches the customer |
-| `POST …/receive` `{restock}` | warehouse | an approved return's goods are here: `received`, stock goes back if `restock` |
+| `POST /admin/orders/{n}/requests/{id}/approve` `{note?}` | админ | цуцлалт: **бүтэн төлбөрийг тэр даруй буцааж**, үлдэгдлийг буцаана. Буцаалт: `approved`, бараагаа хаашаа илгээхийг имэйлээр мэдэгдэнэ |
+| `POST …/decline` `{note}` | админ | `requested` эсвэл `approved`-аас; тэмдэглэл заавал, хэрэглэгчид очно |
+| `POST …/receive` `{restock}` | агуулах | зөвшөөрсөн буцаалтын бараа ирлээ: `received`, `restock` бол үлдэгдэлд буцна |
 
-The request is named by its id, so a decision made on an outdated page (the customer withdrew and asked again) is a 409 and
-touches nothing. To finish a received return the administrator uses the ordinary **refund** with `restock: false`: the warehouse
-already decided about the stock, so `restock: true` is a 409 and the dialog does not offer it. A direct refund of an order with
-an open request closes the request as `completed`. Goods already received cannot be declined; if the shop will not refund them,
-that has to be settled outside the app.
+Хүсэлтийг id-аар нь заадаг тул хуучирсан хуудсан дээрх шийдвэр (хэрэглэгч буцааж аваад дахин гаргасан) 409 болж юунд ч
+хүрэхгүй. Хүлээн авсан буцаалтыг дуусгахад админ ердийн **refund**-ийг `restock: false`-тэй ашиглана: үлдэгдлийг агуулах
+аль хэдийн шийдсэн тул `restock: true` 409 ба dialog үүнийг санал болгохгүй. Нээлттэй хүсэлттэй захиалгыг шууд буцаавал
+хүсэлт `completed` болж хаагдана. Хүлээн авсан барааг татгалзах боломжгүй. Дэлгүүр мөнгийг буцаахгүй бол апп-аас гадна
+шийднэ.
 
-`GET /admin/orders?status=requests` lists orders with an open request; `open_requests` is the count on that tab (kept out of
-`status_counts` so "All" does not count an order twice) and each row has `open_request`. The sidebar's Orders badge adds returns
-waiting for the administrator (or, for a warehouse worker, returns on the way) to the orders to ship.
+`GET /admin/orders?status=requests` нээлттэй хүсэлттэй захиалгыг жагсаана. `open_requests` бол тэр tab-ын тоо ("бүгд"
+захиалгыг хоёр удаа тоолохгүйн тулд `status_counts`-оос гадна), мөр бүр `open_request`-тэй. Цэсний захиалгын тэмдэг
+илгээх захиалгад админы хүлээсэн буцаалтыг (агуулахад замдаа яваа буцаалтыг) нэмнэ.
 
-**The payment provider is called inside the transaction**, so a provider failure is a **502** and *nothing* changes (the order
-is still paid, the stock untouched) and the same click can be retried. Without a gateway the answer is a 503. Refunds are
-full-amount only: partial refunds are out of scope.
+**Төлбөрийн provider-ийг transaction дотор дууддаг** тул provider унавал **502** ба *юу ч* өөрчлөгдөхгүй (захиалга
+төлөгдсөн хэвээр, үлдэгдэл хөдлөхгүй), ижил товчийг дахин дарж болно. Gateway тохируулаагүй бол 503. Буцаалт зөвхөн бүтэн
+дүнгээр, хэсэгчилсэн буцаалт хийхгүй.
 
-**Events** (`order_events`: type, JSON `data`, `actor_id`, time) record `placed`, `paid`, `shipped`, `delivered`,
-`cancelled`, `refunded`, the request events and `note`. Checkout, settlement and the expiry sweeper write them too, as does the automatic refund
-of a payment that arrives for a cancelled order. The migration backfilled them for orders that existed before. The customer's
-timeline shows every type but `note`, and only the carrier and tracking number, the cancel reason or a request's kind from
-their data;
-**notes, who did it, the refund reason and amounts stay admin-only** (tested through the API and in the browser).
+**Event** (`order_events`: төрөл, JSON `data`, `actor_id`, цаг) `placed`, `paid`, `shipped`, `delivered`, `cancelled`,
+`refunded`, хүсэлтийн event, `note`-ыг бичнэ. Checkout, settlement, хугацаа дуусгах ажил мөн бичнэ, цуцлагдсан захиалгад
+ирсэн төлбөрийн автомат буцаалт ч бичнэ. Худалдан авагчийн цагийн хэлхээс `note`-оос бусдыг, өгөгдлөөс нь зөвхөн
+тээвэрлэгч, илгээмжийн дугаар, цуцалсан шалтгаан, хүсэлтийн төрлийг харуулна. **Тэмдэглэл, хэн хийсэн, буцаалтын шалтгаан,
+дүн зөвхөн админд** (API ба browser-аар тестэлсэн).
 
-**UI.** `/admin/orders` has a tab per status with counts ("To ship" is `paid`), search by number or email, and paging in the
-URL. An order page has a progress stepper, the lines, a shipment panel, customer and payment, a history timeline and the note
-box (administrators only). The buttons shown depend on the state and the role (`availableActions`); ship, refund and cancel open dialogs with their fields
-(carrier and tracking number; reason and "put the items back in stock", which defaults to on for an order that has not left
-the warehouse and off otherwise; an optional note), and a failed action keeps the dialog open.
+**UI.** `/admin/orders` төлөв бүрд тоотой tab ("илгээх" бол `paid`), дугаар эсвэл имэйлээр хайлт, URL-д хуудаслалт.
+Захиалгын хуудсанд явцын алхам, мөрүүд, илгээлтийн панель, хэрэглэгч ба төлбөр, түүх, тэмдэглэлийн талбар (зөвхөн админ).
+Товчнууд төлөв, эрхээс хамаарна (`availableActions`). Илгээх, буцаах, цуцлах нь талбартай dialog нээнэ (тээвэрлэгч ба
+илгээмжийн дугаар; шалтгаан ба "барааг үлдэгдэлд буцаах", агуулахаас гараагүй захиалгад анхдагчаар асаалттай, бусад үед
+унтраалттай; заавал биш тэмдэглэл). Амжилтгүй бол dialog нээлттэй үлдэнэ.
 
-## Stock
+## Жагсаалт, сонголт, олноор үйлдэх
 
-`PUT /admin/products/{id}/stock {quantity}` sets the number on the shelf (0 to 100 000) under the product row lock, the same
-lock checkout takes to reserve stock, so a recount cannot be lost to a sale at the same moment (or the other way round).
-It writes the number given, not a difference, so two people recounting cannot compound. `GET /admin/products` gained
-`stock=low|out`, which the products list offers as a "Stock level" select (any / low / sold out) and the dashboard and the
-sidebar badge link to (`/admin/products?stock=low`); sort by "Lowest stock first" to work through it. The number itself is set
-on the product's edit page (there is no separate inventory screen). Stock stays per product, not per size. Only a warehouse
-worker can change it; an administrator sees the number and the filters but the field is read-only. (A refund with "put the
-items back in stock" still returns units: that is part of the administrator's order action, not a manual change.)
+Жагсаалт бүр `components/admin/`-ий ижил хэсгүүдийг ашиглана: `DataTable` (наалддаг толгой, `sort` URL параметр рүү
+холбосон, `aria-sort` тавьдаг эрэмбэлэх багана, мөрийн checkbox, **утсан дээр хүснэгтийн оронд картын жагсаалт**,
+хоёуланг нь хэзээ ч биш), `SegmentedNav` (тоотой tab, `aria-current`), `NativeSelect` (`components/ui`), `SearchForm`,
+`StatusDot`, `Panel`, `Stat`, `BulkBar`. Бараа, сэтгэгдлийг **сонгож нэг дор өөрчилнө**: хөвөгч мөр "зарах / зарахаа
+болих / устгах" (бараа, тус бүр өөрчлөх тоотой) эсвэл "нуух / нийтлэх" (сэтгэгдэл)-ийг санал болгож, нэг бүрийн
+endpoint-ийг дөрөв дөрвөөр ажиллуулаад (`features/admin/bulk.ts`) хэд нь амжилттай болсныг мэдээлнэ. Бараа хүснэгт /
+зургийн тор гэсэн солигчтой (browser санана).
 
-## Lists, selection and bulk actions
+## Хэрэглэгч
 
-Every list uses the same pieces from `components/admin/`: `DataTable` (sticky header, sortable column headers that link to
-the `sort` URL parameter and set `aria-sort`, row checkboxes, one **card list instead of the table on a phone**, never
-both), `SegmentedNav` (tabs with counts, `aria-current`), `NativeSelect` (`components/ui`), `SearchForm`, `StatusDot`, `Panel`, `Stat` and
-`BulkBar`. Products and reviews can be **selected and changed at once**: a floating bar offers Put on sale / Stop selling / Delete,
-each with the number of products it will change (products), or Hide / Publish (reviews), runs the existing per-item endpoints four at a time (`features/admin/bulk.ts`), and reports how many
-worked. Products also have a table / photo-grid switch (remembered in the browser).
+`GET /admin/customers` (нэр, имэйлээр хайх; `status`; `sort` newest / spent / orders / name), `GET /admin/customers/{id}`
+(хувийн мэдээлэл, нэвтрэх арга, сүүлийн захиалгууд; хуудсанд захиалга, зарцуулсан, дундаж, сүүлийн захиалгын хавтан). "Захиалга"
+төлөгдсөн (дараа нь буцаагдсаныг ч) тоолно, "зарцуулсан" хүчинтэй үлдсэн захиалгад төлсөн дүн.
 
-## Customers
+`POST /admin/customers/{id}/deactivate|activate` account-ыг түр хаах, сэргээх. **Түр хаахад** `is_active = false`
+болгож, **бүх refresh token-ыг цуцална**: бүх газраас гарч (богино настай access token ч тэр даруй ажиллахаа болино,
+учир нь хүсэлт бүр account-ыг шалгадаг), сэргээх хүртэл нэвтрэх, refresh хийх боломжгүй. Захиалга, сэтгэгдэл хэвээр.
+Өөрийгөө болон өөр админыг түр хаах боломжгүй (403). Хэн нэгнийг админ болгох нь зөвхөн command line-аар.
 
-`GET /admin/customers` (search by name or email, `status`, `sort` newest / spent / orders / name), `GET /admin/customers/{id}`
-(profile, how they sign in, their latest orders; the page shows tiles for orders, spent, average order and last order). "Orders" counts orders that were paid (including later refunded ones);
-"spent" is what was paid for the ones that stand.
+## Сэтгэгдлийн хяналт
 
-`POST /admin/customers/{id}/deactivate|activate` suspends or reinstates an account. **Suspending** sets `is_active = false`
-and **revokes every refresh token** of that customer, so they are signed out everywhere (their short-lived access token stops
-working at once too, because every request checks the account), cannot sign in, and cannot refresh until reinstated. Orders
-and reviews are untouched. You cannot suspend yourself or another administrator (403); making someone an administrator stays a
-command-line action.
+`GET /admin/reviews` (бичвэр, бараа, имэйлээр хайх; `status`, `rating`; төлөв бүрийн тоо),
+`POST /admin/reviews/{id}/hide|publish`. Нуусан сэтгэгдэл барааны хуудас, дунджаас гарна (нэг transaction-д дахин
+тооцно), зохиогчид нь үлдэж, нуугдсаныг хэлнэ. Сэтгэгдэл бичих дүрэм [`commerce.md`](commerce.md)-д.
 
-## Reviews (moderation)
+## Бараа
 
-`GET /admin/reviews` (search by text, product or email; `status`, `rating`; counts per status) and
-`POST /admin/reviews/{id}/hide|publish`. A hidden review leaves the product page and the average (recomputed in the same
-transaction) and stays with its author, who is told it is hidden. The rules for writing reviews are in `docs/commerce.md`.
-
-## Products
-
-Everything below needs a warehouse worker, except the three `GET`s, which any staff member may call (an administrator
-looks, a warehouse worker changes).
+Гурван `GET`-ээс бусад бүх зүйлд агуулахын ажилтан хэрэгтэй. `GET`-ийг аль ч ажилтан дуудна (админ харна, агуулахын
+ажилтан өөрчилнө).
 
 | Endpoint | |
 | --- | --- |
-| `GET /admin/products` | Every product, ones no longer on sale included. Each says whether it was ever `ordered`; `status_counts` gives the number in each status for the same search and stock filter. `q` (substring of the name, or an exact id), `status` (`all`/`active`/`inactive`), `stock`, `category_id`, `sort` (`newest`, `price_asc`, `price_desc`, `stock_asc`), `page`, `page_size` (up to 100). `%` and `_` in `q` are literal. |
-| `GET /admin/categories` | The article types a product can be filed under (grouped by master and sub category in the UI). |
-| `GET /admin/products/{id}` | One product. |
-| `POST /admin/products` | Multipart: the photo plus the details. Creates the product **and its search embedding**. |
-| `PATCH /admin/products/{id}` | Only the fields that are sent change; `null` clears an optional one. Changing the category copies its master/sub/article-type names onto the product. The slug never changes (URLs stay stable). |
-| `PUT /admin/products/{id}/image` | Replaces the photo and recomputes the embedding. |
-| `POST /admin/products/{id}/deactivate`, `/activate` | Stop selling, or sell again. |
-| `DELETE /admin/products/{id}` | Delete a product that was never ordered; 409 (`urn:angel:problem:product-has-orders`) otherwise. |
+| `GET /admin/products` | бүх бараа, зарахаа больсон нь ч орно. Тус бүр хэзээ нэгэн цагт захиалагдсан эсэхийг (`ordered`) хэлнэ. `status_counts` ижил хайлт, үлдэгдлийн шүүлтүүрт төлөв бүрийн тоо. `q` (нэрийн хэсэг эсвэл яг id), `status` (`all`/`active`/`inactive`), `stock`, `category_id`, `sort` (`newest`, `price_asc`, `price_desc`, `stock_asc`), `page`, `page_size` (100 хүртэл). `q`-ийн `%`, `_` энгийн тэмдэгт |
+| `GET /admin/categories` | бараа оруулж болох төрлүүд (UI-д master, sub ангиллаар бүлэглэнэ) |
+| `GET /admin/products/{id}` | нэг бараа |
+| `POST /admin/products` | multipart: зураг ба мэдээлэл. Бараа **болон хайлтын embedding-ийг** үүсгэнэ |
+| `PATCH /admin/products/{id}` | зөвхөн явуулсан талбар өөрчлөгдөнө, `null` заавал биш талбарыг цэвэрлэнэ. Ангилал солиход master/sub/төрлийн нэрс бараанд хуулагдана. Slug хэзээ ч өөрчлөгдөхгүй (URL тогтвортой) |
+| `PUT /admin/products/{id}/image` | зургийг солиж embedding-ийг дахин тооцно |
+| `POST /admin/products/{id}/deactivate`, `/activate` | зарахаа болих, дахин зарах |
+| `DELETE /admin/products/{id}` | хэзээ ч захиалагдаагүй барааг устгана; эс бөгөөс 409 (`urn:angel:problem:product-has-orders`) |
 
-**Creating from a photo** (`services/admin/products.py`) reuses what search and ingestion already trust:
+**Зургаас үүсгэх** (`services/admin/products.py`) хайлт, ingestion-ий аль хэдийн итгэдэг зүйлсийг ашиглана:
 
-1. `read_image_upload`: declared type (JPEG, PNG, WebP), size limit (8 MB, enforced while the body streams in, also for
-   the admin endpoints), then the hardened `load_image` (format from the bytes, pixel limit, EXIF stripped, orientation
-   applied). A bad file is a 415, 413 or 422 before anything is stored.
-2. 400 px and 800 px WebP thumbnails and the blur placeholder, exactly as ingestion makes them.
-3. The FashionCLIP embedding, with the same preprocessing as search, so the new product is comparable with the catalogue
-   and **a search with its own photo finds it first** (covered by a test and an e2e spec).
-4. Files are written first (key `products/admin/<uuid>`), then the row is inserted; if the insert fails the files are
-   removed again. Replacing a photo uses a new key, so browsers and caches never keep showing the old picture, and removes
-   the old files (only those under `products/admin/`; dataset photos are left alone).
+1. `read_image_upload`: зарласан төрөл (JPEG, PNG, WebP), хэмжээний хязгаар (8 MB; admin endpoint-д ч stream хийх явцад
+   шалгана), дараа нь хатуу `load_image` (формат byte-аас, pixel-ийн хязгаар, EXIF хасах, эргэлт хэрэглэх). Муу файлд
+   юу ч хадгалахаас өмнө 415, 413, 422.
+2. 400 px, 800 px WebP thumbnail ба blur placeholder, ingestion-тэй яг адил.
+3. Хайлттай ижил preprocessing-тэй FashionCLIP embedding. Тиймээс шинэ бараа каталогтой харьцуулагдах ба **өөрийн
+   зургаар хайхад эхэнд гарна** (тест ба e2e шалгана).
+4. Эхлээд файлуудыг бичиж (key `products/admin/<uuid>`), дараа нь мөрийг оруулна. Мөрийг оруулж чадаагүй бол
+   файлуудыг устгана. Зураг солиход шинэ key авдаг тул browser, cache хуучин зургийг үлдээхгүй, хуучин файлуудыг устгана (зөвхөн
+   `products/admin/` дорхыг; dataset-ийн зурагт хүрэхгүй).
 
-**Stop selling, or delete.** A product that is **not selling** disappears from listing, search, similar products, the
-sitemap and category filters and cannot be added to a cart (404); staff still see it, and it can be sold again at any
-time. Existing orders are not affected. A product can be **deleted** only if no order ever contained it (one added by
-mistake, say): `order_items.product_id` is `ON DELETE RESTRICT`, so past orders keep their product. Deleting removes its
-cart and wishlist lines (`CASCADE`), deletes pictures that were uploaded in the back office (dataset pictures stay on
-disk), drops the caches and writes `product.delete` with the name to the activity log. The product row is locked while
-this happens, as checkout locks it too.
+**Зургийн агуулгын шалгалт** (`services/admin/photo_check.py`). Файлын шалгалт зурагт юу байгааг мэдэхгүй. Тиймээс
+зургийн embedding-ийг каталогийн хамгийн ойр 5 идэвхтэй барааныхтай харьцуулна. Төстэй байдлын дундаж
+`PHOTO_CHECK_MIN_SIMILARITY` (0.728)-ээс бага бол:
 
-**Product screens.** The status is a switch in the list, in the photo grid, on phone cards and at the top of the product
-page. One tap applies it at once, with **Undo** instead of a confirmation, and the row stays where it is even in a list
-filtered by status (the tabs' counts follow); changing several at once asks first. A failed change puts the switch back
-and says why. The row's "⋯" menu edits the price and shelf count without leaving the list (only the fields you changed
-are sent) and deletes; for an ordered product it explains why not and offers to stop selling. The edit page puts price
-and stock right after the name, keeps what you typed when the status changes, and goes back to the same list page.
-Administrators see all of this read-only.
+* API `409` (`urn:angel:problem:unusual-photo`, `similarity`, `threshold`) хариулж, **юу ч хадгалахгүй**.
+* Удирдлагын хэсэг "Зургаа шалгана уу" цонх гаргана. "Өөр зураг сонгох" дарахад бичсэн зүйл хэвээр үлдэнэ.
+  "Зөв зураг, хадгалах" дарахад `confirm_unusual_photo=true`-тай дахин илгээнэ.
+* **Хориглохгүй:** шинэ төрлийн жинхэнэ бараа ч төстэй биш гарч болно. Баталгаажуулсныг үйлдлийн журналд
+  (`unusual_photo`, онооны хамт) бичиж, log-д `photo_check_flagged` гаргана.
 
-**Caches.** Every catalogue change (including stock and reviews) drops the Redis entries that could show stale data (cached
-similar-product lists and the filter options, `SearchCache.invalidate_catalogue`). What is *not* invalidated: Next.js
-caches the API responses behind its pages for a short time (`revalidate`: 60 s for listing and product pages, 5 min for
-similar products), so the storefront can show a product, its price or its rating for up to a minute after a change (a page nobody has opened for a while may show its old copy once, then refresh: Next serves a stale entry while it revalidates). The API
-refuses to sell a product that stopped selling immediately; only the page lags. A product's review list is refetched by the browser on
-load, so reviews themselves are current.
+Шинэ бараа нэмэх, зураг солих хоёуланд үйлчилнэ (солиход тухайн барааны хуучин зургийг харьцуулахгүй). Босгыг
+`scripts/evaluate_upload_check.py`-ээр 41 885 барааны каталог дээр, жинхэнэ барааны 1%-ийг анхааруулахаар
+сонгосон (үр дүн [`perf/upload-check.json`](perf/upload-check.json)):
 
-## Demo data
+| Зураг | Тоо | Анхааруулсан |
+| --- | --- | --- |
+| Жинхэнэ бараа (каталогоос, өөрийг нь хасаж тооцсон) | 1000 | **1.0%** |
+| Personal Care (үнэртэй ус, будаг) | 500 | **99.6%** |
+| Спортын хэрэгсэл | 25 | **84.0%** |
+| Кодоор зурсан зураг (өнгө, шуугиан, дүрс) | 100 | **100.0%** |
 
-`make seed-demo` fills a development database so the dashboard has something to show: about 25 customers
-(`demo-<name>@example.com`, all with the password `DemoPass12345`) and 75 to 80 orders over 45 days in **every state**, with
-addresses, payments, tracking numbers, history events, stock decrements and reviews (`src/angel/cli/seed_demo.py`; the newest few
-orders are fixed: one awaiting payment, two just paid). It is deterministic for a `--seed`, **refuses `APP_ENV=prod`**, does
-nothing if the demo customers already exist, and `make seed-demo-clean` removes exactly what it made, gives the stock back and
-recomputes the affected ratings. Options: `make seed-demo ARGS="--customers 40 --orders 120 --days 60 --seed 7"`. Refunding a
-demo order works with `PAYMENTS_MODE=offline` (the default for development); a real QPay gateway would refuse the made-up
-payment ids.
+**Жижиг каталогт энэ босго ажиллахгүй**, учир нь ойролцоо бараа олдохгүй. Санамсаргүй дэд каталог дээр:
 
-## Tests
+| Каталогийн хэмжээ | Жинхэнэ барааг анхааруулсан | Personal Care-ийг анхааруулсан |
+| --- | --- | --- |
+| 500 | 37.3% | 99.8% |
+| 1 000 | 25.0% | 99.8% |
+| 2 000 | 13.7% | 99.8% |
+| 5 000 | 6.3% | 99.8% |
+| 10 000 | 3.6% | 99.8% |
+| 41 885 | 1.0% | 99.6% |
 
-* API: `test_admin_access.py` (roles, live demotion, inactive admin, CLI), `test_admin_products_api.py` (access control for
-  every endpoint, listing, create from a photo and found by search, validation and upload hardening, cleanup on failure,
-  edits, photo replacement, stopping a sale everywhere, cache invalidation, rate limit), `test_admin_product_delete_api.py`
-  (what deletion removes and when it refuses), `test_admin_orders_api.py`,
-  `test_order_fulfillment_api.py` (every transition valid and invalid, a race, refunds with success, provider failure and
-  restock on and off, cancel, emails, events, what the customer may see), `test_order_requests_api.py` (when each request can
-  be made, the window, ownership, roles, refund and restock exactly once, races with shipping and withdrawal), `test_admin_dashboard_api.py` (the figures against
-  hand-built orders, customers, suspending, stock, access), `test_reviews_api.py` (below), `test_demo_seed.py` (the data is
-  consistent, repeatable and removable), `test_admin_units.py`.
-* Web: `src/features/admin/*.test.ts(x)` (gate, nav, dashboard, orders and their dialogs, customers, reviews,
-  list parameters, the figures' arithmetic), `components/layout/shop-chrome.test.tsx`, `features/auth/landing.test.ts`.
-* End to end (run as an administrator and as a warehouse worker, `make e2e` creates both): `apps/web/e2e/admin.spec.ts` and `admin-panel.spec.ts`; accessibility sweeps in `a11y.spec.ts`; see
-  `docs/e2e.md`.
+Тиймээс идэвхтэй бараа `PHOTO_CHECK_MIN_CATALOGUE` (5000)-аас цөөн бол шалгахгүй (`EMBEDDER=fake` бүхий туршилтын
+60 барааны каталог ч үүнд орно). Босго FashionCLIP-ийнх: model солиход дахин хэмжинэ. **Хязгаарлалт:** бүх зураг
+нэг dataset-ийн студийн зураг эсвэл зохиомол. Агуулахын ажилтны утсаар авсан зураг дээр туршаагүй. Ойролцоо
+харагддаг зүйл (жишээ нь спортын хэрэгслийн зарим нь) анхааруулгагүй өнгөрч болно.
 
-## Limits
+**Зарахаа болих эсвэл устгах.** **Зарагдахгүй** бараа жагсаалт, хайлт, төстэй бараа, sitemap, ангиллын шүүлтүүрээс алга
+болж, сагсанд нэмэгдэхгүй (404). Ажилтан харсаар байх ба хэзээ ч дахин зарж болно. Өмнөх захиалгад нөлөөлөхгүй. Барааг
+зөвхөн ямар ч захиалгад орж байгаагүй (жишээ нь алдаагаар нэмсэн) үед **устгана**. `order_items.product_id` нь `ON
+DELETE RESTRICT` тул өнгөрсөн захиалга бараагаа хадгална. Устгахад сагс, wishlist-ийн мөр устаж (`CASCADE`), удирдлагаас
+оруулсан зургийг устгаж (dataset-ийн зураг диск дээр үлдэнэ), cache цэвэрлэж, барааны нэртэй нь `product.delete`-ийг үйлдлийн
+журналд бичнэ. Энэ хооронд checkout шиг барааны мөрийг lock хийнэ.
 
-No product deletion, product description or gallery of several photos, no retention policy for the activity log, and
-no S3 storage (photos go to local disk through the `Storage` interface, as in development). Two staff roles and no finer
-permissions inside them, and nobody can be promoted from the UI. No stock movement history beyond the activity log's before/after. No discount codes, tax, partial returns, exchanges or partial refunds. Emails are logged,
-not sent.
+**Барааны дэлгэц.** Жагсаалт, зургийн тор, утасны карт болон барааны хуудасны дээд талд төлөв солигч бий. Нэг даралтаар тэр
+даруй хэрэгжиж, баталгаажуулахын оронд **Undo** гарна. Төлвөөр шүүсэн жагсаалтад ч мөр байрандаа үлдэнэ (tab-ын тоо
+дагана); хэд хэдийг нэг дор өөрчлөхөд эхлээд асууна. Амжилтгүй бол солигч буцаж, шалтгааныг хэлнэ. Мөрийн "⋯" цэс
+жагсаалтаас гаралгүй үнэ, агуулахад байгаа тоог засах (зөвхөн өөрчилсөн талбар явна) ба устгана; захиалагдсан бараанд яагаад
+болохгүйг тайлбарлаж, зарахаа болихыг санал болгоно. Засах хуудас нэрийн дараа шууд үнэ, үлдэгдлийг тавьсан, төлөв
+солиход бичсэн зүйл үлдэнэ, жагсаалтын ижил хуудас руу буцна. Админ үүнийг бүгдийг зөвхөн харна.
+
+**Cache.** Каталогийн өөрчлөлт бүр (үлдэгдэл, сэтгэгдэл ч) хуучирсан өгөгдөл харуулж болох Redis бичлэгийг устгана
+(төстэй барааны жагсаалт, шүүлтүүрийн сонголт; `SearchCache.invalidate_catalogue`). **Устгагдахгүй** нь: Next.js
+хуудсууд API-ийн хариуг богино хугацаанд cache хийдэг (`revalidate`: жагсаалт, барааны хуудас 60 секунд, төстэй бараа 5
+минут). Тиймээс дэлгүүр өөрчлөлтийн дараа нэг минут хүртэл хуучин бараа, үнэ, үнэлгээг харуулж болно (удаан нээгээгүй
+хуудас хуучин хуулбараа нэг удаа харуулаад шинэчлэгдэнэ). API зарахаа больсон барааг тэр даруй татгалзана, зөвхөн хуудас
+хоцорно. Барааны сэтгэгдлийн жагсаалтыг browser дахин татдаг тул сэтгэгдэл өөрөө шинэ.
+
+## Demo өгөгдөл
+
+`make seed-demo` хөгжүүлэлтийн өгөгдлийн санг самбарт харуулах зүйлтэй болгоно: ~25 хэрэглэгч
+(`demo-<нэр>@example.com`, бүгдийн нууц үг `DemoPass12345`), 45 хоногийн **бүх төлөвийн** 75-80 захиалга (хаяг, төлбөр,
+илгээмжийн дугаар, түүхийн event, үлдэгдлийн хасалт, сэтгэгдэл; `src/angel/cli/seed_demo.py`). Хамгийн шинэ хэд нь
+тогтмол: нэг нь төлбөр хүлээсэн, хоёр нь дөнгөж төлсөн. `--seed`-ээр тогтвортой, **`APP_ENV=prod`-ийг татгалзана**,
+demo хэрэглэгч аль хэдийн байвал юу ч хийхгүй. `make seed-demo-clean` яг үүсгэснээ устгаж, үлдэгдлийг буцааж, холбогдох
+үнэлгээг дахин тооцно. Сонголт: `make seed-demo ARGS="--customers 40 --orders 120 --days 60 --seed 7"`. Demo захиалгын
+буцаалт `PAYMENTS_MODE=offline` (хөгжүүлэлтийн анхдагч) үед ажиллана; жинхэнэ QPay зохиомол төлбөрийн id-г
+татгалзана.
+
+## Тест
+
+* **API:** `test_admin_access.py` (эрх, ажиллаж байхад эрх хасах, идэвхгүй админ, CLI),
+  `test_admin_photo_check_api.py` (зургийн агуулгын шалгалт: татгалзах, баталгаажуулах, журнал),
+  `test_admin_products_api.py` (endpoint бүрийн хандалт, жагсаалт, зургаас үүсгээд хайлтаар олох, шалгалт ба upload-ийн
+  хамгаалалт, алдааны дараах цэвэрлэгээ, засвар, зураг солих, бүх газраас зарахаа болих, cache, rate limit),
+  `test_admin_product_delete_api.py` (устгахад юу алга болох, хэзээ татгалзах), `test_admin_orders_api.py`,
+  `test_order_fulfillment_api.py` (зөв, буруу шилжилт бүр, race, амжилттай ба provider унасан буцаалт, restock-той ба
+  restock-гүй, цуцлалт, имэйл, event, худалдан авагчид харагдах зүйл), `test_order_requests_api.py` (хүсэлт хэзээ гаргаж
+  болох, хугацаа, эзэмшил, эрх, нэг удаа буцаах ба restock, илгээлт ба буцааж авахтай race),
+  `test_admin_dashboard_api.py` (гараар бэлтгэсэн захиалгаар тоо шалгах, хэрэглэгчийг түр хаах, үлдэгдэл, эрх),
+  `test_reviews_api.py`, `test_demo_seed.py` (өгөгдөл нийцтэй, давтагдах, устгагдах), `test_admin_units.py`.
+* **Вэб:** `src/features/admin/*.test.ts(x)` (gate, цэс, самбар, захиалга ба dialog, хэрэглэгч, сэтгэгдэл, жагсаалтын
+  параметр, тооны тооцоо), `components/layout/shop-chrome.test.tsx`, `features/auth/landing.test.ts`.
+* **End-to-end** (админ ба агуулахын ажилтнаар; `make e2e` хоёуланг үүсгэнэ): `apps/web/e2e/admin.spec.ts`,
+  `admin-panel.spec.ts`, `a11y.spec.ts`-ийн хүртээмжийн шалгалт ([`e2e.md`](e2e.md)).
+
+## Хязгаарлалт
+
+* Барааны тайлбар, хэд хэдэн зурагтай цомог байхгүй. Зургийн агуулгын шалгалт зөвхөн анхааруулна.
+* Үйлдлийн журналыг устгах хугацаа байхгүй. Журналын өмнөх/дараах утгаас өөр үлдэгдлийн хөдөлгөөний түүх байхгүй.
+* S3 хадгалалт байхгүй (зураг хөгжүүлэлтийн адил `Storage` interface-ээр локал диск рүү).
+* Хоёр ажилтны эрхээс нарийн зөвшөөрөл байхгүй, UI-аас хэнийг ч ажилтан болгохгүй.
+* Хөнгөлөлтийн код, татвар, хэсэгчилсэн буцаалт, солилт байхгүй.

@@ -1,321 +1,332 @@
-# Accounts, cart, checkout and orders
+# Session, сагс, checkout, захиалга, төлбөр
 
-Everything is under `/api/v1`; errors are RFC 7807 problems (`application/problem+json`) like the rest of the API.
-Interactive docs: `/api/v1/docs`. The browser side is described in `docs/frontend.md`.
+Бүх endpoint `/api/v1` дор. Алдаа бусад API-тай адил RFC 7807 хэлбэртэй (`application/problem+json`). Интерактив
+баримт: `/api/v1/docs`. Browser талыг [`frontend.md`](frontend.md) тайлбарладаг.
 
-## Running it
+## Ажиллуулах
 
 ```bash
-make infra && make migrate && make api     # .env needs PAYMENTS_MODE=offline (copied from .env.example)
+make infra && make migrate && make api     # .env-д PAYMENTS_MODE=offline байх ёстой (.env.example-ээс хуулагдана)
 make web
-make e2e                                   # whole flow in Chromium (see docs/e2e.md)
-make test                                  # API integration tests need make infra
+make e2e                                   # бүх урсгалыг Chromium дээр (e2e.md)
+make test                                  # API-ийн integration тестэд make infra хэрэгтэй
 ```
 
-## Sessions
+## Session
 
 | | |
 | --- | --- |
-| Access token | HS256 JWT, 15 min, claims `sub`, `jti`, `iat`, `exp`, `typ`. Sent as `Authorization: Bearer`; the web app keeps it in memory. |
-| Refresh token | 256 random bits, only its SHA-256 is stored. Cookie `lk_refresh`: `HttpOnly; SameSite=Lax; Path=/api/v1/auth` (+ `Secure` when `APP_ENV=prod`), 30 days. |
-| Rotation | Every refresh issues a new token. See "A refresh whose answer is lost" below; a used token presented after 10 s revokes the whole login (`family_id`). |
-| `lk_session` | A non-secret marker cookie (`1`) next to the refresh cookie, so the web app's edge proxy can redirect signed-out visitors. Grants nothing. |
-| Passwords | argon2id, 10 to 128 characters, no composition rules. Unknown emails cost the same time as wrong passwords; failed logins are also limited per email (5 per 5 min, counted on failure, reset on success). |
-| CSRF | Bearer endpoints are immune. Endpoints that act on a cookie (auth, cart) refuse a browser request whose `Origin` is not in `CORS_ORIGINS`, on top of `SameSite=Lax`. |
+| Access token | HS256 JWT, 15 минут, `sub`, `jti`, `iat`, `exp`, `typ` claim-тэй. `Authorization: Bearer`-ээр явна. Вэб апп санах ойд хадгална |
+| Refresh token | 256 санамсаргүй bit, зөвхөн SHA-256-г хадгална. `lk_refresh` cookie: `HttpOnly; SameSite=Lax; Path=/api/v1/auth` (`APP_ENV=prod` үед `Secure`), 30 хоног |
+| Солигдох | refresh бүр шинэ token өгнө (доорх "Хариу нь алдагдсан refresh"). Ашигласан token 10 секундийн дараа дахин ирвэл тэр нэвтрэлтийг бүхэлд нь (`family_id`) цуцална |
+| `lk_session` | refresh cookie-ийн хажуух нууц биш тэмдэг (`1`). Вэбийн proxy нэвтрээгүй зочныг чиглүүлэхэд ашиглана. Ямар ч эрх өгөхгүй |
+| Нууц үг | argon2id, 10-128 тэмдэгт, бүрдлийн дүрэмгүй. Мэдэхгүй имэйл буруу нууц үгтэй ижил хугацаа авна. Амжилтгүй нэвтрэлтийг имэйл тус бүрээр ч хязгаарлана (5 минутад 5, зөвхөн алдааг тоолно, амжилттай бол тэглэнэ) |
+| CSRF | Bearer ашигладаг endpoint-д CSRF халдлага боломжгүй. Cookie-гоор ажилладаг (auth, сагс) endpoint нь `Origin` нь `CORS_ORIGINS`-д байхгүй browser хүсэлтийг татгалзана (`SameSite=Lax`-аас гадна) |
 
-Endpoints: `POST /auth/register|login|refresh|logout`, `GET /auth/me`. Register and login return the access token in
-the body and set the cookies; both merge the guest cart.
+Endpoint: `POST /auth/register|login|refresh|logout`, `GET /auth/me`. Бүртгүүлэх, нэвтрэх нь access token-ыг биед
+буцааж, cookie тавина. Хоёулаа зочны сагсыг нэгтгэнэ.
 
-**A refresh whose answer is lost.** The server may rotate a token while the browser never receives the new one: a page that
-redirects in the browser while its first refresh is in flight (a product address without its slug), a dropped connection, two
-tabs at once. So for 10 s a token that was **just rotated** is accepted again and gets another new one, as long as the login has
-not moved on (no later token of it has been used). The window is measured from the first rotation and does not slide. As soon as
-one of two such tokens is used the other is retired: presenting it is refused, and after 10 s treated as theft. An older token is
-always refused, and nothing revives a signed-out login. The cost: someone who steals a token within those 10 s can get a session,
-which is detected at the next reuse (the same trade-off as the grace period of Auth0 and Okta). Refresh and sign-out take one
-advisory lock per login, so a sign-out cannot miss a token that is being issued.
+**Хариу нь алдагдсан refresh.** Сервер token-ыг сольсон ч browser шинийг нь хүлээж авахгүй байж болно: анхны refresh
+явж байх үед browser дотор чиглүүлэх хуудас (slug-гүй барааны хаяг), тасарсан холболт, зэрэг нээсэн хоёр tab. Тиймээс
+**дөнгөж солигдсон** token-ыг 10 секундийн дотор дахин хүлээж авч, шинийг өгнө. Нөхцөл нь нэвтрэлт цааш ахиагүй (түүний
+хожмын token ашиглагдаагүй) байх. Цонхыг эхний солилтоос тоолно, урагшлахгүй. Ийм хоёр token-ы нэгийг ашигламагц
+нөгөө нь хүчингүй болно: ирвэл татгалзаж, 10 секундийн дараа хулгайлагдсан гэж үзнэ. Үүнээс хуучин token-ыг үргэлж
+татгалзана. Гарсан нэвтрэлтийг юу ч сэргээхгүй. Үнэ нь: 10 секундийн дотор token хулгайлсан хүн session авч болох бөгөөд
+дараагийн дахин ашиглалтад илрэнэ (Auth0, Okta-гийн grace period-той ижил буулт). Refresh, гарах үйлдэл нэвтрэлт тус
+бүрд нэг advisory lock авдаг тул гарах үйлдэл олгогдож буй token-ыг алгасахгүй.
 
-### Your account (profile, password, deletion)
+### Таны account («Миний мэдээлэл», нууц үг, устгах)
 
-All three need a bearer token. Changes to how an account is signed in to, and deleting it, also need the current password
-or, for an account without one, a fresh code (`accounts.md`). `GET /auth/me` and the session responses carry `avatar_url`, `has_password` and `providers`
-(e.g. `["google"]`).
+Гурвуулаа bearer token шаардана. Нэвтрэх аргыг өөрчлөх, account устгахад одоогийн нууц үг, нууц үггүй бол шинэ код
+хэрэгтэй ([`accounts.md`](accounts.md)). `GET /auth/me` ба session-ий хариу `avatar_url`, `has_password`, `providers`
+(жишээ нь `["google"]`)-тэй.
 
-| Endpoint | What it does |
+| Endpoint | Юу хийдэг |
 | --- | --- |
-| `PATCH /auth/me` `{full_name}` | rename |
-| `PUT /auth/password` `{current_password?, new_password}` | set or change the password. An account with a password must send the current one (wrong: **403**, not 401, because the person is signed in; counted against the same per-email failure limit as login). A Google-only account sends a fresh confirmation code instead. Every other login ends (all refresh tokens revoked) and this browser gets a new session |
-| `DELETE /auth/me` `{confirm, password?}` | anonymizes the account: email becomes `deleted-<id>@deleted.invalid`, name "Deleted user", password, photo, Google link, addresses, wishlist, cart and refresh tokens removed, `is_active = false`. Orders stay (`orders.user_id` is `RESTRICT`, and the shop keeps its records) with their own address and price snapshots. The typed email (or phone number, for an account with no email) must match; a password, or a fresh confirmation code for an account without one, is required. Staff are refused (no lock-out), and so is an account with an unfinished order (`409 open-orders`). The address can be registered again |
+| `PATCH /auth/me` `{full_name}` | нэр солих |
+| `PUT /auth/password` `{current_password?, new_password}` | нууц үг тавих, солих. Нууц үгтэй account одоогийнхоо нууц үгийг явуулна (буруу бол **403**, хүн нэвтэрсэн тул 401 биш; нэвтрэлтийн имэйл тус бүрийн алдааны хязгаарт тоологдоно). Зөвхөн Google-тэй account шинэ баталгаажуулах код явуулна. Бусад бүх нэвтрэлт дуусч (бүх refresh token цуцлагдана), энэ browser шинэ session авна |
+| `DELETE /auth/me` `{confirm, password?}` | account-ыг нэргүй болгоно: имэйл `deleted-<id>@deleted.invalid`, нэр "Deleted user"; нууц үг, зураг, Google холбоос, хаяг, хадгалсан бараа, сагс, refresh token устаж, `is_active = false`. Захиалга хаяг, үнийн хуулбартайгаа үлдэнэ (`orders.user_id` нь `RESTRICT`, дэлгүүр бичлэгээ хадгалдаг). Бичсэн имэйл (имэйлгүй бол утас) таарах ёстой. Нууц үг, нууц үггүй бол шинэ код шаардана. Ажилтныг татгалзана (өөрийгөө гадна үлдээхгүйн тулд), дуусаагүй захиалгатай account-ыг ч татгалзана (`409 open-orders`). Тэр хаягаар дахин бүртгүүлж болно |
 
-The web app's `/account/profile` page uses them. Google's profile photo (https URLs only, up to 500 characters) is stored in
-`users.avatar_url` and refreshed at each Google sign-in; without one the header shows initials.
+Вэбийн `/account/profile` эдгээрийг ашигладаг. Google account-ын зураг (зөвхөн https, 500 тэмдэгт хүртэл)
+`users.avatar_url`-д хадгалагдаж, Google-ээр нэвтрэх бүрд шинэчлэгдэнэ. Зураггүй бол header нэрийн эхний үсгийг
+харуулна.
 
-## Sign in with Google
+## Google-ээр нэвтрэх
 
-Authorization code flow with PKCE, run by the API; the browser only follows redirects, so it works without scripts and no
-token ever appears in a URL.
+PKCE-тэй authorization code урсгалыг API ажиллуулна. Browser зөвхөн redirect дагадаг тул скриптгүй ч ажиллах бөгөөд
+token URL-д хэзээ ч харагдахгүй.
 
-1. The button on `/login` and `/register` is a link to `GET /api/v1/auth/google/start?next=/where/to/return`. The API sets a
-   signed ten-minute cookie `lk_oauth` (`HttpOnly; SameSite=Lax; Path=/api/v1/auth/google`) holding the `state`, a `nonce`,
-   the PKCE verifier and the return path, and redirects to Google.
-2. Google redirects to `GET /api/v1/auth/google/callback` **on the web origin** (Next proxies `/api/v1` to the API, so the
-   cookies below are first-party). The API compares `state` with the cookie, exchanges the code with the client secret and
-   verifier, checks the ID token's issuer, audience, expiry and nonce, and requires a verified email. (The token's signature
-   is not checked: it comes straight from Google's token endpoint over TLS, which Google's documentation accepts.)
-3. Staff are refused here (`google_failed`) and their account is left as it is. For everyone else it finds the user by `(google, sub)`; otherwise by email; otherwise creates one. Then it issues the normal session
-   (`lk_refresh`, `lk_session`), merges the guest cart, clears `lk_oauth`, and redirects to `next`. The web app's
-   `AuthBootstrap` trades the refresh cookie for an access token on load, like after any reload.
-4. Every failure is a redirect to `/login?error=<code>` (`google_denied`, `google_failed`, `google_unverified`,
-   `account_disabled`), never a JSON page and never a reason. The login page maps known codes to a sentence and ignores
-   the rest.
+1. `/login` дээрх товч бол `GET /api/v1/auth/google/start?next=/буцах/хаяг` холбоос. API 10 минутын гарын үсэгтэй
+   `lk_oauth` cookie (`HttpOnly; SameSite=Lax; Path=/api/v1/auth/google`) тавьж (`state`, `nonce`, PKCE verifier, буцах
+   зам агуулна), Google руу чиглүүлнэ.
+2. Google **вэбийн origin дээрх** `GET /api/v1/auth/google/callback` руу буцаана (Next `/api/v1`-ийг API руу дамжуулдаг
+   тул доорх cookie-нууд first-party). API `state`-ийг cookie-той тулгаж, client secret ба verifier-ээр code солиод, ID
+   token-ы issuer, audience, хугацаа, nonce-ийг шалгаж, баталгаажсан имэйл шаардана. (Token-ы гарын үсгийг шалгадаггүй:
+   token Google-ийн token endpoint-оос TLS-ээр шууд ирдэг бөгөөд Google-ийн баримт үүнийг зөвшөөрдөг.)
+3. Ажилтныг энд татгалзана (`google_failed`), account нь хэвээр. Бусдад хэрэглэгчийг эхлээд `(google, sub)`-аар, дараа нь
+   имэйлээр хайна, олдохгүй бол шинээр үүсгэнэ. Дараа нь ердийн session (`lk_refresh`, `lk_session`) олгож, зочны сагсыг
+   нэгтгэж, `lk_oauth`-ийг арилгаад `next` рүү чиглүүлнэ. Вэбийн `AuthBootstrap` хуудас ачаалахад refresh cookie-г access
+   token болгоно.
+4. Алдаа бүр `/login?error=<код>` руу redirect болно (`google_denied`, `google_failed`, `google_unverified`,
+   `account_disabled`). JSON хуудас ч, шалтгаан ч харуулахгүй. Нэвтрэх хуудас танил кодыг өгүүлбэр болгож, бусдыг үл
+   тоомсорлоно.
 
-**Existing password accounts.** If Google's verified email belongs to an account made with a password, Google is linked to
-it and **its password is removed**. Nobody verifies the email of a password account here, so whoever registered an address
-first may not own it; after linking, the real owner signs in with Google and a squatter's password no longer works. Accounts
-that only use Google have no password (`users.password_hash` is null), so password login fails for them exactly like an
-unknown email. Identities live in `oauth_identities` (`provider`, Google's stable `sub`, unique together): the `sub`, not
-the email, identifies the person.
+**Нууц үгтэй байсан account.** Google-ийн баталгаажуулсан имэйл нууц үгээр үүсгэсэн account-ынх бол Google-ийг холбож,
+**нууц үгийг нь устгана**. Энд нууц үгтэй account-ын имэйлийг хэн ч баталгаажуулдаггүй тул хаягаар түрүүлж
+бүртгүүлсэн хүн эзэн биш байж болно. Холбосны дараа жинхэнэ эзэн Google-ээр нэвтэрч, эзлэгчийн нууц үг ажиллахаа болино.
+Зөвхөн Google ашигладаг account нууц үггүй (`users.password_hash` хоосон) тул нууц үгээр нэвтрэх нь мэдэхгүй имэйлтэй
+яг адил унана. Холбоосууд `oauth_identities` хүснэгтэд (`provider`, Google-ийн тогтвортой `sub`, хамтдаа давтагдахгүй)
+бөгөөд хүнийг имэйл биш `sub` таньдаг.
 
-**Set it up** (the button is hidden until both values exist):
+**Тохируулах** (хоёр утга хоёулаа байх хүртэл товч харагдахгүй):
 
-1. [Google Cloud Console](https://console.cloud.google.com/) > create a project.
-2. APIs & Services > OAuth consent screen: User type External, publishing status Testing, add your own Google account
-   under Test users (only they can sign in until the app is published).
+1. [Google Cloud Console](https://console.cloud.google.com/) > төсөл үүсгэнэ.
+2. APIs & Services > OAuth consent screen: User type External, publishing status Testing, Test users-д өөрийн Google
+   account-аа нэмнэ (апп нийтлэгдэх хүртэл зөвхөн тэд нэвтэрнэ).
 3. Credentials > Create credentials > OAuth client ID > **Web application**. Authorized redirect URI:
-   `http://localhost:3000/api/v1/auth/google/callback` (add the real domain's callback for production). No JavaScript
-   origin is needed.
-4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, run `make migrate` (new
-   `oauth_identities` table, nullable `password_hash`), restart `make api`, open `/login`.
+   `http://localhost:3000/api/v1/auth/google/callback` (production-д жинхэнэ домэйны callback-ийг нэмнэ). JavaScript
+   origin хэрэггүй.
+4. Client ID, secret-ийг `.env`-д `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` болгож тавиад `make api`-г дахин асааж,
+   `/login` нээнэ.
 
-`OAUTH_MODE=fake` replaces Google with an in-process stand-in for tests and CI: "signing in" skips the consent screen and
-`login_hint` chooses the email (`unverified:<email>` yields an unverified one, `<email>;picture=https://...` gives it a photo). `APP_ENV=prod` refuses it. Limits:
-`RATE_LIMIT_OAUTH` (default 30 per 5 minutes per address).
+`OAUTH_MODE=fake` нь тест, CI-д зориулж Google-ийг апп доторх орлуулагчаар солино: зөвшөөрлийн дэлгэцгүй "нэвтрэх" ба
+`login_hint`-ээр имэйл сонгоно (`unverified:<email>` баталгаажаагүйг, `<email>;picture=https://...` зурагтайг өгнө).
+`APP_ENV=prod` татгалзана. Хязгаар: `RATE_LIMIT_OAUTH` (анхдагчаар хаяг тус бүрээс 5 минутад 30).
 
-## Reviews
+## Сэтгэгдэл
 
-Only people who have **received** a product can review it: an order of theirs that is `delivered` (a pickup order:
-collected) must contain it. A refunded or cancelled order does not count; a return that is still open does. While the order is
-`paid` or `shipped` the API says `viewer.awaiting_delivery` and the page says the review opens once it arrives. Reviews written
-before this rule stay and can still be edited. One review per person per product (a unique constraint), with a 1 to 5
-rating, an optional headline (120 characters) and text (2 000), shown as first name and last initial ("Ada L."), never an
-email.
+Зөвхөн барааг **хүлээж авсан** хүн сэтгэгдэл бичнэ: тэр бараатай захиалга нь `delivered` (дэлгүүрээс авах захиалга бол
+авсан) байна. Буцаагдсан, цуцлагдсан захиалга тоологдохгүй, нээлттэй буцаах хүсэлттэй захиалга тоологдоно. Захиалга
+`paid`, `shipped` үед API `viewer.awaiting_delivery` өгч, хуудас хүргэгдсэний дараа сэтгэгдэл нээгдэнэ гэж хэлнэ. Нэг
+хүн нэг бараанд нэг сэтгэгдэл (unique constraint), 1-5 үнэлгээ, заавал биш гарчиг (120 тэмдэгт), бичвэр (2000).
+Зохиогч нэр, овгийн эхний үсгээр харагдана ("Ada L."), имэйл хэзээ ч харагдахгүй.
 
 | Endpoint | |
 | --- | --- |
-| `GET /products/{id}/reviews` | Published reviews (`sort` newest / highest / lowest, paged) with the average and the count per star. Signed in, it also says whether you bought the product and returns **your own review even if it is hidden** (`viewer`); that response is `no-store` |
-| `POST /products/{id}/reviews` | 201; 403 `review-not-allowed` if you have not received it; 409 `review-exists` if you already reviewed it. Rate limited (`RATE_LIMIT_REVIEW`, 20 per hour) |
-| `PATCH` / `DELETE /reviews/{id}` | Your own only (someone else's is a 404, not a 403, so ids reveal nothing) |
-| `/admin/reviews…` | Moderation: `docs/admin.md` |
+| `GET /products/{id}/reviews` | нийтэлсэн сэтгэгдэл (`sort` newest / highest / lowest, хуудаслалттай), дундаж, од тус бүрийн тоо. Нэвтэрсэн бол барааг авсан эсэх, **өөрийн сэтгэгдлийг нуугдсан байсан ч** буцаана (`viewer`), тэр хариу `no-store` |
+| `POST /products/{id}/reviews` | 201; аваагүй бол 403 `review-not-allowed`; аль хэдийн бичсэн бол 409 `review-exists`. Хязгаартай (`RATE_LIMIT_REVIEW`, цагт 20) |
+| `PATCH` / `DELETE /reviews/{id}` | зөвхөн өөрийнх (бусдынх 403 биш 404 тул id юу ч илчлэхгүй) |
+| `/admin/reviews…` | хяналт: [`admin.md`](admin.md) |
 
-`products.rating_average` and `rating_count` are **kept in step with the published reviews in the same transaction**, with
-the product row locked first (the lock checkout and stock changes use), so concurrent reviews cannot overwrite each other's
-recount (tested by posting four at the same moment). They come back in `ProductOut`, so product cards show stars and
-`aggregateRating` goes into the product page's JSON-LD without another query, and only once there is a published review (an
-empty rating is not valid structured data). When an account is deleted its reviews stay, shown as "Deleted user".
+`products.rating_average`, `rating_count`-ыг **нийтэлсэн сэтгэгдэлтэй нэг transaction-д** тааруулна. Эхлээд барааны мөрийг
+lock хийдэг (checkout, үлдэгдлийн өөрчлөлт ашигладаг lock), тиймээс зэрэг ирсэн сэтгэгдлүүд бие биеийнхээ тооцоог
+дарахгүй (дөрвийг нэг зэрэг илгээж тестэлсэн). Утгууд `ProductOut`-д орж ирдэг тул нэмэлт query-гүйгээр картад од,
+барааны хуудасны JSON-LD-д `aggregateRating` гарна. Зөвхөн нийтэлсэн сэтгэгдэлтэй үед (хоосон үнэлгээ зөв structured
+data биш). Account устгахад сэтгэгдэл "Deleted user" нэрээр үлдэнэ.
 
-On the product page the first page of reviews is rendered on the server (for the first paint and crawlers) and the browser
-immediately fetches a current copy, so a new or hidden review shows at once even though the page itself may be up to a minute
-old (Next's cache). The rating on cards and in the page header, which come from the product record, can lag by that minute (and a product page nobody has opened for a while may show its old copy once before it refreshes).
+Барааны хуудсанд сэтгэгдлийн эхний хуудсыг сервер дээр зурна (эхний зураглал ба хайлтын робот), browser тэр даруй шинэ
+хуулбарыг татна. Тиймээс хуудас өөрөө минут хуучин байж болох ч (Next-ийн cache) шинэ эсвэл нуусан сэтгэгдэл шууд
+харагдана. Карт, хуудасны дээд талын үнэлгээ барааны бичлэгээс ирдэг тул минутын хоцролттой байж болно (удаан нээгээгүй
+хуудас шинэчлэгдэхээс өмнө хуучин хуулбараа нэг удаа харуулж болно).
 
-## Cart, wishlist, addresses
+## Сагс, хадгалсан бараа, хаяг
 
-* **Cart** (`/cart`, `/cart/items`, `/cart/items/{id}`): one per user, or per guest through the `lk_cart` cookie (random id,
-  hash stored). Lines show the *current* price and stock (`max_quantity`, `issue`: `out_of_stock` | `low_stock`); the cart
-  is never rejected for a stale line, checkout is. Adds and changes are checked against stock and `CART_MAX_QUANTITY`
-  (409 `insufficient-stock` with `available`). Sizes are validated per category.
-* **Merge on login:** same product and size add up, never beyond stock; a line already over a limit is kept and flagged.
-* **Wishlist** (`/wishlist`, `PUT|DELETE /wishlist/{product_id}`): idempotent, accounts only.
-* **Addresses** (`/addresses`): up to 10, exactly one default (partial unique index), other people's ids are 404.
+* **Сагс** (`/cart`, `/cart/items`, `/cart/items/{id}`): хэрэглэгч тус бүрд нэг, зочинд `lk_cart` cookie-гоор нэг
+  (санамсаргүй id, hash нь хадгалагдана). Мөр *одоогийн* үнэ, үлдэгдлийг харуулна (`max_quantity`, `issue`:
+  `out_of_stock` | `low_stock`). Хуучирсан мөрөөс болж сагс татгалзахгүй, checkout татгалзана. Нэмэх, өөрчлөхөд үлдэгдэл
+  ба `CART_MAX_QUANTITY` шалгана (409 `insufficient-stock`, `available`-тай). Хэмжээг ангиллаар шалгана.
+* **Нэвтрэхэд нэгтгэх:** ижил бараа, хэмжээ нэмэгдэнэ, үлдэгдлээс хэтрэхгүй. Аль хэдийн хязгаар давсан мөрийг үлдээж
+  тэмдэглэнэ.
+* **Хадгалсан бараа** (`/wishlist`, `PUT|DELETE /wishlist/{product_id}`): давтан дуудахад аюулгүй, зөвхөн account-д.
+* **Хаяг** (`/addresses`): 10 хүртэл, яг нэг анхдагч (partial unique index), бусдын id 404.
 
-**Price when added.** `cart_items.price_cents_at_add` is the unit price when the line first went in (adding more of it keeps it;
-older lines are null). A line whose current price differs shows "Price changed / dropped: it was X when you added it".
+**Нэмэх үеийн үнэ.** `cart_items.price_cents_at_add` бол мөр анх орох үеийн нэгж үнэ (тэр мөрөнд нэмэхэд хэвээр).
+Одоогийн үнэ өөр бол "үнэ өөрчлөгдсөн / буурсан: нэмэхэд X байсан" гэж харуулна.
 
-**Buy again.** `POST /orders/{number}/reorder` (your own order; 404 otherwise, 403 for staff) puts each line back with the same size
-and quantity, limited by the stock now and the bag limits, in one transaction. The reply has the cart, how many lines went in, and
-`skipped: [{name, reason}]` with `unavailable`, `out_of_stock`, `size`, `bag_full` or `reduced` (a smaller quantity went in).
+**Дахин авах.** `POST /orders/{number}/reorder` (өөрийн захиалга; бусад бол 404, ажилтанд 403) мөр бүрийг ижил хэмжээ,
+тоотой нь нэг transaction-д сагсанд буцаана (одоогийн үлдэгдэл, сагсны хязгаар дотор). Хариу сагс, орсон мөрийн тоо,
+`skipped: [{name, reason}]` (`unavailable`, `out_of_stock`, `size`, `bag_full`, эсвэл цөөн тоогоор орсон `reduced`).
 
-## Checkout and orders
+## Checkout ба захиалга
 
-`POST /checkout` (header `Idempotency-Key`) turns the cart into a **pending order that holds the stock**:
+`POST /checkout` (`Idempotency-Key` header) сагсыг **үлдэгдэл нөөцөлсөн, `pending` захиалга** болгоно:
 
-1. a per-user advisory lock serialises one shopper's checkouts;
-2. that shopper's older unpaid orders have their payment cancelled at the provider (outside any transaction), then
-   their stock is released; if one turns out to have been paid, the request fails with 409 `payment-in-progress`;
-3. in one transaction: product rows are locked in id order, the cart is re-validated, stock is decremented, the order is
-   written with a **snapshot** of name, price, size, image and the shipping address;
-4. the payment is created (outside the transaction) and stored. A replay with the same key resumes at whatever is missing.
+1. хэрэглэгч тус бүрийн advisory lock нэг худалдан авагчийн checkout-уудыг дараалуулна;
+2. түүний өмнөх төлөөгүй захиалгуудын төлбөрийг provider дээр цуцалж (transaction-оос гадуур), дараа нь нөөцөлсөн үлдэгдлийг
+   чөлөөлнө. Аль нэг нь төлөгдсөн байвал хүсэлт 409 `payment-in-progress`-оор унана;
+3. нэг transaction-д: барааны мөрүүдийг id-ийн дарааллаар lock хийж, сагсыг дахин шалгаж, үлдэгдлийг хасаж, захиалгыг
+   нэр, үнэ, хэмжээ, зураг, хүргэлтийн хаягийн **хуулбартай** бичнэ;
+4. төлбөрийг (transaction-оос гадуур) үүсгэж хадгална. Ижил key-тэй давтахад дутуу алхмаас үргэлжилнэ.
 
-**Consent to the total.** The page sends `expected_total_cents`, the total on the button when it was pressed. If the server
-computes something else (a price or tariff changed) the answer is `409 price-changed` with the new `total_cents` and no order
-is made. It is checked before an older invoice is cancelled (so a refused request leaves that QR payable) and again with the
-product rows locked. The field is optional in the API; the web app always sends it.
+**Дүнг зөвшөөрөх.** Хуудас товч дарах үед харагдсан дүнг `expected_total_cents`-ээр явуулна. Сервер өөр дүн бодвол
+(үнэ эсвэл тариф өөрчлөгдсөн) шинэ `total_cents`-тэй `409 price-changed` буцааж, захиалга үүсгэхгүй. Хуучин нэхэмжлэхийг
+цуцлахаас өмнө (татгалзсан хүсэлт тэр QR-ийг төлөх боломжтой үлдээнэ), барааны мөрийг lock хийсний дараа дахин шалгана.
+API-д энэ талбар заавал биш, вэб үргэлж явуулдаг.
 
-**One key, one request.** The order stores a hash of the address, shipping method and contact email. The same
-`Idempotency-Key` with different ones answers `422 idempotency-key-reused`; the page makes a new key whenever they change.
+**Нэг key, нэг хүсэлт.** Захиалга хаяг, хүргэлтийн арга, холбоо барих имэйлийн hash-ийг хадгална. Ижил
+`Idempotency-Key` өөр утгатай ирвэл `422 idempotency-key-reused`. Эдгээр өөрчлөгдөх бүрд хуудас шинэ key үүсгэнэ.
 
-Totals are computed on the server (standard shipping free from `FREE_SHIPPING_THRESHOLD_CENTS`, express never). The cart
-is cleared (only the lines that were bought) when the payment succeeds. Unpaid orders are cancelled after
-`ORDER_PENDING_TTL_MINUTES` by a background task that is safe to run in several processes. `GET /orders` and
-`GET /orders/{number}` are owner-only.
+Дүнг сервер тооцно (`FREE_SHIPPING_THRESHOLD_CENTS`-ээс дээш энгийн хүргэлт үнэгүй, шуурхай хэзээ ч үнэгүй биш).
+Төлбөр амжилттай болмогц сагснаас зөвхөн худалдаж авсан мөрүүдийг арилгана. Төлөөгүй захиалгыг
+`ORDER_PENDING_TTL_MINUTES`-ийн дараа ард ажилладаг ажил цуцална (хэд хэдэн process-д зэрэг ажиллахад аюулгүй).
+`GET /orders`, `GET /orders/{number}` зөвхөн эзэнд.
 
-### The life of an order
+### Захиалгын амьдралын мөчлөг
 
-`pending` (stock held, awaiting payment) → `paid` → `shipped` → `delivered`; `pending` → `cancelled` (expired, replaced by a
-newer checkout, cancelled by an administrator, payment cancelled); `paid`, `shipped` or `delivered` → `refunded`. A paid order
-is never "cancelled": its money goes back and it becomes `refunded`. A payment that arrives for an order that is already
-cancelled is refunded automatically. The administrator's actions are in `docs/admin.md`; the state is a CHECK constraint on
-`orders.status`. A **store pickup** order uses the same states under other names: `shipped` is *ready for pickup* (no carrier or
-tracking number; the email gives `PICKUP_ADDRESS`) and `delivered` is *collected*.
+`pending` (нөөцөлсөн, төлбөр хүлээж буй) → `paid` → `shipped` → `delivered`. `pending` → `cancelled` (хугацаа дууссан,
+шинэ checkout-оор солигдсон, админ цуцалсан, төлбөр цуцлагдсан). `paid`, `shipped`, `delivered` → `refunded`. Төлсөн
+захиалгыг хэзээ ч "цуцлахгүй": мөнгө нь буцаж `refunded` болно. Цуцлагдсан захиалгад ирсэн төлбөрийг автоматаар
+буцаана. Админы үйлдлүүд [`admin.md`](admin.md)-д. Төлөвийг `orders.status`-ийн CHECK constraint хамгаална.
+**Дэлгүүрээс авах** захиалга ижил төлөвүүдийг өөр нэрээр ашиглана: `shipped` бол *авахад бэлэн* (тээвэрлэгч, хяналтын
+дугаар байхгүй, имэйл `PICKUP_ADDRESS`-ийг өгнө), `delivered` бол *авсан*.
 
-Each change is recorded in **`order_events`** in the same transaction as the change (`placed`, `paid`, `shipped`, `delivered`,
-`cancelled`, `refunded`, the six request events below, and administrators' `note`). `OrderOut` carries `shipped_at`,
-`delivered_at`, `refunded_at`, `carrier`, `tracking_number` and a **safe timeline**: every type but `note`, and from their data
-only the carrier and tracking number of a shipment, the reason a cancel happened and the kind of a decided or withdrawn request.
-Notes, staff names, refund reasons and amounts never reach the customer's API.
+Өөрчлөлт бүрийг өөрчлөлттэйгээ нэг transaction-д **`order_events`**-д бичнэ (`placed`, `paid`, `shipped`, `delivered`,
+`cancelled`, `refunded`, доорх хүсэлтийн зургаан event, админы `note`). `OrderOut` нь `shipped_at`, `delivered_at`,
+`refunded_at`, `carrier`, `tracking_number` болон **аюулгүй цагийн хэлхээс**-тэй: `note`-оос бусад бүх төрөл, өгөгдлөөс
+нь зөвхөн илгээлтийн тээвэрлэгч ба илгээмжийн дугаар, цуцалсан шалтгаан, шийдсэн эсвэл буцаасан хүсэлтийн төрөл. Тэмдэглэл,
+ажилтны нэр, буцаалтын шалтгаан, дүн худалдан авагчийн API-д хэзээ ч очихгүй.
 
-The customer's order page (`/account/orders/{number}`) shows a progress stepper (Placed, Paid, Shipped, Delivered, or ending
-in Cancelled / Refunded; a pickup order says Ready for pickup and Collected), the tracking number, the lines, and the history; once delivered, each line has a "Write a review"
-link. The customer is emailed when the order ships (carrier and tracking number), is delivered, is cancelled and is refunded.
-These messages are queued with the change and retried if the mail server is down (`docs/accounts.md`, "The email outbox").
+Худалдан авагчийн захиалгын хуудас (`/account/orders/{number}`) явцын алхмууд (захиалсан, төлсөн, илгээсэн, хүргэсэн,
+эсвэл цуцлагдсан / буцаагдсан; дэлгүүрээс авах бол "авахад бэлэн", "авсан"), илгээмжийн дугаар, мөрүүд, түүхийг харуулна.
+Хүргэгдмэгц мөр бүрд "сэтгэгдэл бичих" холбоос гарна. Захиалга илгээгдэх (тээвэрлэгч, илгээмжийн дугаартай), хүргэгдэх,
+цуцлагдах, буцаагдах үед имэйл очно. Эдгээр мессеж өөрчлөлттэй хамт дараалалд орж, имэйл сервер унасан бол дахин
+оролдогдоно ([`accounts.md`](accounts.md), "Имэйлийн дараалал").
 
-### Cancelling and returning (customer requests)
+### Цуцлах ба буцаах хүсэлт
 
-Always the **whole order**. A request only asks: no money or stock moves until a member of staff decides.
+Үргэлж **захиалга бүхэлдээ**. Хүсэлт зөвхөн гуйдаг: ажилтан шийдэх хүртэл мөнгө, үлдэгдэл хөдлөхгүй.
 
-| | Cancel | Return |
+| | Цуцлах | Буцаах |
 | --- | --- | --- |
-| When | `paid`, not yet shipped | within `RETURN_WINDOW_DAYS` (14) of `delivered_at` (a pickup order: when collected) |
-| Path | `requested` → `completed` (approving refunds at once and restocks) | `requested` → `approved` → `received` → `completed` |
-| Other ends | `declined`, `withdrawn` | `declined` (also from `approved`, if the goods never come), `withdrawn` |
-| While open | the order **cannot be shipped** (409 `order-request-open`) | the customer sees where to send the goods (`PICKUP_ADDRESS`) once approved |
+| Хэзээ | `paid`, илгээгээгүй | `delivered_at`-аас (дэлгүүрээс авсан бол авсан үеэс) `RETURN_WINDOW_DAYS` (14) дотор |
+| Зам | `requested` → `completed` (зөвшөөрөхөд шууд буцааж, үлдэгдлийг сэргээнэ) | `requested` → `approved` → `received` → `completed` |
+| Бусад төгсгөл | `declined`, `withdrawn` | `declined` (бараа ирэхгүй бол `approved`-аас ч), `withdrawn` |
+| Нээлттэй байх үед | захиалгыг **илгээх боломжгүй** (409 `order-request-open`) | зөвшөөрсний дараа худалдан авагч барааг хаашаа илгээхийг харна (`PICKUP_ADDRESS`) |
 
-Rules (`services/commerce/request_rules.py`): one open request per order (also a partial unique index on `order_requests`);
-after a **declined** request the same kind cannot be asked again (a withdrawn one can; a declined cancel does not take away the
-later return); only a request not yet decided can be withdrawn. The API works this out and sends `available_request`,
-`return_deadline` and `return_address` with the customer's order, so the web does not repeat the rules.
+Дүрэм (`services/commerce/request_rules.py`):
+
+* Захиалга бүрд нэг нээлттэй хүсэлт (`order_requests` дээрх partial unique index ч бий).
+* **Татгалзсан** хүсэлтийн дараа тэр төрлийг дахин гаргахгүй (өөрөө буцааж авсныг гаргаж болно; цуцлалт татгалзсан нь
+  хожмын буцаалтыг хаахгүй).
+* Зөвхөн шийдээгүй хүсэлтийг буцааж авна.
+* API үүнийг тооцоод захиалгатай хамт `available_request`, `return_deadline`, `return_address`-ийг явуулдаг тул вэб
+  дүрмийг давтдаггүй.
 
 | Endpoint | |
 | --- | --- |
-| `POST /orders/{n}/requests` `{kind, reason, details?}` | the owner; reasons depend on the kind, `other` needs `details`. 409 `order-request-not-allowed` or `order-request-open`. Rate limited (`RATE_LIMIT_ORDER_REQUEST`, 10 per hour) |
-| `POST /orders/{n}/requests/{id}/withdraw` | the owner, while `requested` |
+| `POST /orders/{n}/requests` `{kind, reason, details?}` | эзэн; шалтгаан төрлөөс хамаарна, `other` бол `details` хэрэгтэй. 409 `order-request-not-allowed` эсвэл `order-request-open`. Хязгаартай (`RATE_LIMIT_ORDER_REQUEST`, цагт 10) |
+| `POST /orders/{n}/requests/{id}/withdraw` | эзэн, `requested` үед |
 
-Every change locks the order row (like fulfilment), so asking to cancel and shipping at the same moment can never both succeed.
-Events: `cancel_requested`, `return_requested`, `request_approved`, `request_declined`, `request_withdrawn`, `return_received`
-(the refund itself is the usual `refunded`). The customer is emailed when a request arrives, is approved or declined, when the
-returned goods arrive and when the money goes back. An account with an open request cannot be deleted. Staff actions are in
-`docs/admin.md`.
+Өөрчлөлт бүр захиалгын мөрийг (fulfilment шиг) lock хийдэг тул цуцлахыг хүсэх, илгээх хоёр нэг зэрэг амжилттай болохгүй.
+Event: `cancel_requested`, `return_requested`, `request_approved`, `request_declined`, `request_withdrawn`,
+`return_received` (мөнгө буцаалт нь ердийн `refunded`). Хүсэлт ирэх, зөвшөөрөх, татгалзах, буцаасан бараа ирэх, мөнгө
+буцах үед худалдан авагчид имэйл очно. Нээлттэй хүсэлттэй account устгахгүй. Ажилтны үйлдлүүд [`admin.md`](admin.md)-д.
 
-**Before launch:** 14 days is a shop policy chosen for this project. It was not checked against Mongolian consumer law; check the
-current text (legalinfo.mn). A claim about faulty goods outside the window can still be settled by an administrator's refund.
+**Нээхийн өмнө:** 14 хоног бол энэ төсөлд сонгосон дэлгүүрийн бодлого. Монгол Улсын хэрэглэгчийн эрхийн хуультай
+тулгаагүй тул одоогийн эх бичвэрийг шалгана (legalinfo.mn). Хугацаанаас гадуурх гологдол барааны гомдлыг админ
+буцаалтаар шийдэж болно.
 
-## Payments
+## Төлбөр
 
-Prices are stored in **togrog minor units** (togrog x 100, `price_cents`; 87,900 ₮ = `8790000`) and the shop prices in one
-currency only, `CURRENCY=MNT`, like Amazon or Apple price each market in its local currency: there is no conversion, the
-amount shown is the amount charged. The payment provider is behind `PaymentGateway` (`payments/`); settlement
-(`services/commerce/payments.py`) is the only place that turns a confirmed payment into an order change, and it applies
-each payment exactly once (the provider's payment id is stored in `payment_events` in the same transaction).
+Үнийг **төгрөгийн бага нэгжээр** (төгрөг x 100, `price_cents`; 87,900 ₮ = `8790000`) хадгална. Дэлгүүр ганц валютаар
+үнэлдэг, `CURRENCY=MNT` (Amazon, Apple зах зээл бүрээ орон нутгийн валютаар үнэлдэг шиг): хөрвүүлэлт байхгүй,
+харагдсан дүн яг нэхэмжлэгдэнэ. Төлбөрийн provider нь `PaymentGateway` (`payments/`) interface-ийн ард. Settlement
+(`services/commerce/payments.py`) бол баталгаажсан төлбөрийг захиалгын өөрчлөлт болгодог цорын ганц газар бөгөөд
+төлбөр бүрийг яг нэг удаа хэрэгжүүлнэ (provider-ийн payment id-г нэг transaction-д `payment_events`-д хадгална).
 
-**Paid money is never stranded.** A notification can be lost, so the shop does not rely on it alone:
+**Төлсөн мөнгө хэзээ ч гацахгүй.** Мэдэгдэл алдагдаж болох тул дэлгүүр зөвхөн түүнд найддаггүй:
 
-* Whenever cancelling an invoice reports that it was already **paid** (the expiry sweep, the customer's or the
-  administrator's cancel, a new checkout replacing the old order), the API asks the provider and settles the payment there and
-  then (`PaymentSettlement.reconcile`). With QPay, a refused invoice deletion is re-checked before the invoice is treated as
-  closed. A lost notification is therefore noticed at the latest when the order's time runs out
-  (`ORDER_PENDING_TTL_MINUTES`) or when the customer presses "check my payment"; QPay is not polled in between.
-* Money that has to go back (payment after cancellation, wrong amount) is first recorded as `payments.status =
-  'refund_pending'` and only then sent to the provider. If that fails the debt stays recorded: the webhook answers 503, a repeat
-  notification or a "check my payment" tries again at once, and the sweep retries every `REFUND_RETRY_MINUTES`. The customer's
-  order page says the money is on its way (`refund_pending`) and the administrator sees it on the payment record.
-* **Limit:** if the provider made a refund but its answer was lost, the retries may keep failing because there is nothing left
-  to refund. The payment then stays `refund_pending` (errors are logged as `refund_failed_will_retry`) and has to be checked in
-  the provider's own dashboard.
-* The sweep goes through **all** overdue orders in batches, so ones it cannot close never block the ones behind them.
+* Нэхэмжлэхийг цуцлахад аль хэдийн **төлөгдсөн** гэвэл (хугацаа дуусгах ажил, худалдан авагч эсвэл админы цуцлалт, хуучин
+  захиалгыг орлосон шинэ checkout) API provider-оос асууж, тэндээ тооцно (`PaymentSettlement.reconcile`). QPay дээр
+  нэхэмжлэх устгахыг татгалзвал хаагдсан гэж үзэхээс өмнө дахин шалгана. Тиймээс алдагдсан мэдэгдлийг хамгийн оройтоход
+  захиалгын хугацаа дуусах (`ORDER_PENDING_TTL_MINUTES`) эсвэл худалдан авагч "төлбөрөө шалгах" дарахад мэднэ. Энэ
+  хооронд QPay-ээс давтан асуудаггүй.
+* Буцаах ёстой мөнгийг (цуцалсны дараах төлбөр, буруу дүн) эхлээд `payments.status = 'refund_pending'` гэж бичээд
+  дараа нь provider руу илгээнэ. Амжилтгүй бол өр бичигдсэн хэвээр: webhook 503 хариулна, дахин мэдэгдэл эсвэл "төлбөрөө
+  шалгах" тэр даруй дахин оролдоно, sweep `REFUND_RETRY_MINUTES` тутам давтана. Захиалгын хуудас мөнгө замдаа гэж
+  хэлнэ (`refund_pending`), админ төлбөрийн бичлэгээс харна.
+* **Хязгаар:** provider буцаалт хийсэн ч хариу нь алдагдвал буцаах зүйлгүй тул давтан оролдлого унасаар байж болно.
+  Төлбөр `refund_pending` үлдэнэ (алдаа `refund_failed_will_retry` гэж log-д), provider-ийн самбараас шалгах хэрэгтэй.
+* Sweep хугацаа хэтэрсэн **бүх** захиалгыг багцаар явдаг тул хааж чадахгүй нэг захиалга ард талынхаа захиалгыг
+  гацаахгүй.
 
-`PAYMENTS_MODE=offline` (default in `.env.example`): no provider. `POST /checkout/orders/{number}/simulate-payment` marks
-an order paid through the same settlement code; it answers 404 with a real gateway, and the API refuses to start with
-offline mode when `APP_ENV=prod`. This is what the web app's test-payment button calls (there is no card form). Offline charges in the shop currency.
+`PAYMENTS_MODE=offline` (`.env.example`-ийн анхдагч): provider байхгүй. `POST /checkout/orders/{number}/simulate-payment`
+нь ижил settlement кодоор захиалгыг төлөгдсөн болгоно. Жинхэнэ gateway-тай бол 404 хариулна. `APP_ENV=prod` үед offline
+горимтой API асахгүй. Вэбийн туршилтын төлбөрийн товч үүнийг дууддаг (картын form байхгүй). Offline горим дэлгүүрийн
+валютаар тооцно.
 
-`PAYMENTS_MODE=qpay`: QPay Merchant API v2 (`payments/qpay_gateway.py`, https://developer.qpay.mn). Needs
-`QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET` and `QPAY_INVOICE_CODE` (the sandbox's public test values are `TEST_MERCHANT`,
-`123456`, `TEST_INVOICE`; prod refuses the sandbox URL). The flow:
+`PAYMENTS_MODE=qpay`: QPay Merchant API v2 (`payments/qpay_gateway.py`, https://developer.qpay.mn). `QPAY_CLIENT_ID`,
+`QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE` хэрэгтэй (sandbox-ийн нийтийн туршилтын утга: `TEST_MERCHANT`, `123456`,
+`TEST_INVOICE`; prod sandbox URL-ийг татгалзана). Урсгал:
 
-1. `POST /checkout` reserves the stock, then creates one QPay invoice per order for exactly the order total (`charge_currency`
-   and `charge_minor` on the payment equal the order's; a gateway that charges another currency is refused as misconfigured).
-   Invoice creation is serialised per order (advisory lock), because QPay rejects a second invoice with the same number.
-   The response carries the QR image, QPay short link and bank-app deep links (`payment.qpay`).
-2. The customer scans the QR (or opens their bank app on a phone) and pays.
-3. QPay calls `GET|POST /webhooks/qpay?order=…`. The notification is **not signed**, so it is only a trigger: the API asks
-   QPay (`payment/check`) and settles only what QPay confirms. Forged calls change nothing.
-4. While the QR is on screen the page reads the order status from **our own API** (`GET /orders/{number}`, every 3 seconds,
-   paused in a hidden tab) and moves to the confirmation page as soon as the status is `paid`. This never calls QPay (QPay
-   discourages frequent polling); it only picks up what step 3 settled.
-5. The callback must be reachable from the internet (`QPAY_CALLBACK_BASE_URL`; locally a cloudflared/ngrok tunnel). Without
-   it the status stays `pending`, so the customer presses "check my payment": `POST /checkout/orders/{number}/check-payment`
-   asks QPay once and settles what it confirms; the page also does that once when the customer returns from their bank app.
-   Nothing in the browser asks QPay on a timer.
+1. `POST /checkout` үлдэгдлийг нөөцөлж, захиалга бүрд яг захиалгын дүнтэй нэг QPay нэхэмжлэх үүсгэнэ (төлбөрийн `charge_currency`,
+   `charge_minor` захиалгынхтай тэнцүү; өөр валютаар нэхэмжилдэг gateway-г буруу тохируулсан гэж татгалзана).
+   Нэхэмжлэх үүсгэхийг захиалга тус бүрээр дараалуулна (advisory lock), QPay ижил дугаартай хоёр дахийг татгалздаг.
+   Хариу QR зураг, QPay богино холбоос, банкны аппын холбоосуудтай (`payment.qpay`).
+2. Худалдан авагч QR уншуулж (эсвэл утсан дээр банкны апп нээж) төлнө.
+3. QPay `GET|POST /webhooks/qpay?order=…` дуудна. Мэдэгдэл **гарын үсэггүй** тул зөвхөн дохио: API QPay-ээс асууж
+   (`payment/check`) зөвхөн QPay баталсныг тооцно. Хуурамч дуудлага юуг ч өөрчлөхгүй.
+4. QR дэлгэцэн дээр байхад хуудас захиалгын төлвийг **манай API**-аас уншина (`GET /orders/{number}`, 3 секунд тутам,
+   нуугдсан tab-д зогсоно) бөгөөд `paid` болмогц баталгаажуулах хуудас руу шилжинэ. Энэ QPay-г хэзээ ч дуудахгүй
+   (QPay давтан асуухыг зөвлөдөггүй), зөвхөн 3-р алхмын тооцсоныг авна.
+5. Callback интернетээс хүрэх ёстой (`QPAY_CALLBACK_BASE_URL`; локалд cloudflared/ngrok tunnel). Үгүй бол төлөв
+   `pending` үлдэх тул худалдан авагч "төлбөрөө шалгах" дарна: `POST /checkout/orders/{number}/check-payment` QPay-ээс
+   нэг удаа асууж, баталсныг тооцно. Худалдан авагч банкны аппаас буцахад хуудас үүнийг нэг удаа хийдэг. Browser
+   хугацааны давтамжаар QPay-ээс юу ч асуудаггүй.
 
-A payment for a different amount or currency than the invoiced one, or one that arrives after the order was cancelled
-(expired or replaced by a newer checkout), is refunded automatically (refund, falling back to QPay's cancel for non-card
-payments). Unpaid invoices are deleted when their order expires. **The sandbox flow (token, invoice with QR and bank
-links, check, cancel) was run against `merchant-sandbox.qpay.mn`; paying an invoice needs QPay's test tools.**
+Нэхэмжилсэнээс өөр дүн, валютын төлбөр, эсвэл захиалга цуцлагдсаны (хугацаа дууссан, шинэ checkout-оор солигдсон) дараа
+ирсэн төлбөрийг автоматаар буцаана (refund; картын бус төлбөрт QPay-ийн cancel-аар). Төлөөгүй нэхэмжлэхийг захиалгын
+хугацаа дуусахад устгана. **Sandbox урсгалыг (token, QR ба банкны холбоостой нэхэмжлэх, check, cancel)
+`merchant-sandbox.qpay.mn` дээр ажиллуулсан. Нэхэмжлэх төлөхөд QPay-ийн туршилтын хэрэгсэл хэрэгтэй.**
 
-## Turning QPay on
+## QPay асаах
 
-1. **Credentials.** Sandbox: the public test values `QPAY_CLIENT_ID=TEST_MERCHANT`, `QPAY_CLIENT_SECRET=123456`,
-   `QPAY_INVOICE_CODE=TEST_INVOICE`, `QPAY_BASE_URL=https://merchant-sandbox.qpay.mn`. Production: your own merchant values
-   from QPay (contract with QPay), `QPAY_BASE_URL=https://merchant.qpay.mn`. Never commit them.
-2. **Check them first:** `make qpay-check` (`scripts/qpay_smoke.py`) reads `QPAY_*` from `.env` and, over the real network,
-   gets a token, creates a 100 MNT test invoice, checks that the QR, short url and bank links come back, confirms
-   `payment/check` reports it unpaid and cancels it. Nothing is charged. It refuses `APP_ENV=prod`. It works while
-   `PAYMENTS_MODE` is still `offline`. (Run against the public sandbox: token, invoice with QR and 23 bank links, check and
-   cancel all succeeded.)
-3. **Switch:** `PAYMENTS_MODE=qpay`, restart `make api` (no `payments_disabled` warning should appear).
-4. **Callback (optional locally):** QPay calls `QPAY_CALLBACK_BASE_URL/api/v1/webhooks/qpay`, so it must be reachable from the
-   internet: `cloudflared tunnel --url http://localhost:8000` and put its https address in `QPAY_CALLBACK_BASE_URL`. Without a
-   tunnel the "I've paid, check payment" button does the same `payment/check`.
-5. **Paying in the sandbox** needs QPay's own sandbox test tools or test account; a real bank app cannot pay a sandbox invoice.
-6. **Production:** HTTPS domain, `APP_ENV=prod` (the API refuses to start with offline mode, the sandbox url or missing
-   credentials), the callback on the public domain.
+1. **Credential.** Sandbox: нийтийн туршилтын утга `QPAY_CLIENT_ID=TEST_MERCHANT`, `QPAY_CLIENT_SECRET=123456`,
+   `QPAY_INVOICE_CODE=TEST_INVOICE`, `QPAY_BASE_URL=https://merchant-sandbox.qpay.mn`. Production: QPay-тэй гэрээ хийж
+   авсан өөрийн merchant утга, `QPAY_BASE_URL=https://merchant.qpay.mn`. Хэзээ ч commit хийхгүй.
+2. **Эхлээд шалгана:** `make qpay-check` (`scripts/qpay_smoke.py`) `.env`-ийн `QPAY_*`-ийг уншиж, жинхэнэ сүлжээгээр token
+   авч, 100 ₮-ийн туршилтын нэхэмжлэх үүсгэж, QR, богино url, банкны холбоос ирснийг, `payment/check` төлөөгүй гэж
+   хэлснийг шалгаад цуцална. Мөнгө авахгүй. `APP_ENV=prod` үед ажиллахгүй. `PAYMENTS_MODE=offline` хэвээр байхад ч
+   ажиллана.
+3. **Солих:** `PAYMENTS_MODE=qpay` болгож `make api`-г дахин асаана (`payments_disabled` анхааруулга гарах ёсгүй).
+4. **Callback (локалд заавал биш):** QPay `QPAY_CALLBACK_BASE_URL/api/v1/webhooks/qpay` дуудах тул интернетээс хүрэх
+   ёстой: `cloudflared tunnel --url http://localhost:8000` ажиллуулж https хаягийг `QPAY_CALLBACK_BASE_URL`-д тавина.
+   Tunnel-гүй бол "төлсөн, шалгах" товч ижил `payment/check` хийнэ.
+5. **Sandbox-д төлөх**-өд QPay-ийн өөрийн туршилтын хэрэгсэл эсвэл туршилтын account хэрэгтэй. Жинхэнэ банкны апп
+   sandbox нэхэмжлэхийг төлж чадахгүй.
+6. **Production:** HTTPS домэйн, `APP_ENV=prod` (offline горим, sandbox url, дутуу credential-тай бол API асахгүй),
+   нийтийн домэйн дээрх callback.
 
-The gateway discards its token and fetches a new one from `/v2/auth/token`, once, when QPay answers 401 or 403, as QPay's
-guide asks; a second rejection is reported as a provider error.
+QPay 401 эсвэл 403 хариулбал gateway token-оо хаяж, `/v2/auth/token`-оос нэг удаа шинийг авна (QPay-ийн зааврын дагуу).
+Дахин татгалзвал provider-ийн алдаа гэж мэдээлнэ.
 
-## Resuming, cancelling and emails
+## Үргэлжлүүлэх, цуцлах, имэйл
 
-An order that waits for payment (`pending`) carries `expires_at` (creation time + `ORDER_PENDING_TTL_MINUTES`) and, with QPay,
-the same `qpay` block as the checkout response, so the QR, bank links and a countdown can be shown again from the order page,
-the confirmation page or after a reload: the payment is never lost. `POST /orders/{number}/cancel` lets the customer cancel
-an unpaid order (409 `invalid-order-transition` otherwise): the QPay invoice is closed first, and if the customer paid in the
-meantime the cancel is refused and the payment settles normally; then the stock is released (`cancel_reason = "customer"`).
-Replaying a checkout `Idempotency-Key` whose order has expired or been cancelled answers 409 `attempt-expired`.
+Төлбөр хүлээж буй (`pending`) захиалга `expires_at` (үүссэн цаг + `ORDER_PENDING_TTL_MINUTES`) ба QPay-тэй бол
+checkout-ын хариутай ижил `qpay` блоктой. Тиймээс захиалгын хуудас, баталгаажуулах хуудас, дахин ачаалсны дараа QR,
+банкны холбоос, үлдсэн хугацааг дахин харуулна: төлбөр хэзээ ч алдагдахгүй. `POST /orders/{number}/cancel`-ээр
+худалдан авагч төлөөгүй захиалгыг цуцална (бусад үед 409 `invalid-order-transition`): эхлээд QPay нэхэмжлэхийг хаана.
+Энэ хооронд төлсөн бол цуцлалтыг татгалзаж, төлбөр ердийнхөөрөө тооцогдоно. Дараа нь нөөцөлсөн үлдэгдлийг чөлөөлнө
+(`cancel_reason = "customer"`). Хугацаа дууссан, цуцлагдсан захиалгын checkout `Idempotency-Key`-г давтвал 409
+`attempt-expired`.
 
-Emails (through the outbox; `docs/accounts.md`): the payment confirmation lists the items, delivery method, address, phone and total; an
-order that expires unpaid sends a short "nothing was charged, your Bag is unchanged" notice (`services/commerce/order_text.py`).
+Имэйл (дарааллаар, [`accounts.md`](accounts.md)): төлбөрийн баталгаа бараа, хүргэлтийн арга, хаяг, утас, дүнг
+жагсаана. Төлөөгүй хугацаа дууссан захиалгад "мөнгө аваагүй, сагс хэвээр" гэсэн богино мэдэгдэл явна
+(`services/commerce/order_text.py`).
 
-## Delivery addresses and shipping
+## Хүргэлтийн хаяг ба хүргэлт
 
-The shop delivers inside Mongolia only. An address (`/addresses`) is `region` (one of the 21 aimags or Ulaanbaatar,
-`core/mongolia.py`), `city` (a district of Ulaanbaatar, chosen from the nine, or a soum), `khoroo` (khoroo or bag), `line1`
-(street, building, apartment), `line2` (entrance, floor, door code), an optional 5-digit `postal_code` and a required
-Mongolian phone (stored as E.164 `+976…`, so a courier can call). `country` is always `MN`. The web form lists the same data
-(`features/account/mongolia.ts`; change both together).
+Дэлгүүр зөвхөн Монгол дотор хүргэдэг. Хаяг (`/addresses`): `region` (21 аймаг эсвэл Улаанбаатарын нэг,
+`core/mongolia.py`), `city` (Улаанбаатарын 9 дүүргийн нэг эсвэл сум), `khoroo` (хороо эсвэл баг), `line1` (гудамж,
+байр, тоот), `line2` (орц, давхар, хаалганы код), заавал биш 5 оронтой `postal_code`, заавал монгол утас (E.164
+`+976…`-оор хадгалж, курьер залгана). `country` үргэлж `MN`. Вэбийн form ижил жагсаалттай
+(`features/account/mongolia.ts`; хоёуланг нь хамт өөрчилнө).
 
-The delivery zone follows the region: Ulaanbaatar is `ub`, every aimag is `rural` (`services/commerce/shipping.py`).
-`GET /checkout/shipping-methods?zone=ub|rural` lists what is offered: `standard` (5,000 ₮ in Ulaanbaatar, 10,000 ₮ in the
-aimags, free from 150,000 ₮), `express` (Ulaanbaatar only, same day, 12,000 ₮) and `pickup` (free, at `PICKUP_ADDRESS`).
-`POST /checkout` rejects a method the address's zone does not offer (422 `shipping-unavailable`). Prices and the free
-threshold are settings (`SHIPPING_*`, `FREE_SHIPPING_THRESHOLD_CENTS`).
+Хүргэлтийн бүс бүс нутгаас хамаарна: Улаанбаатар `ub`, аймаг бүр `rural` (`services/commerce/shipping.py`).
+`GET /checkout/shipping-methods?zone=ub|rural` санал болгохыг жагсаана: `standard` (Улаанбаатарт 5,000 ₮, аймагт
+10,000 ₮, 150,000 ₮-өөс дээш үнэгүй), `express` (зөвхөн Улаанбаатар, өдөртөө, 12,000 ₮), `pickup` (үнэгүй,
+`PICKUP_ADDRESS` дээр). Хаягийн бүсэд байхгүй арга сонговол `POST /checkout` татгалзана (422
+`shipping-unavailable`). Үнэ, үнэгүй хүргэлтийн босго тохиргоо (`SHIPPING_*`, `FREE_SHIPPING_THRESHOLD_CENTS`).
 
-## Known limits
+## Мэдэгдэж буй хязгаарлалт
 
-* Stock is per product, not per size (the dataset has none). Listing and similar-product caches (60 s to 5 min) can show
-  "in stock" briefly after the last unit was reserved.
-* Google is the only external sign-in provider.
-* Registration reveals whether an email exists (409); it is rate limited, and the alternative would need email verification.
-* Emails go out only when `MAIL_MODE=smtp` is set up with a real provider (development uses Mailpit or the log). Bounces are not
-  processed, and a message the mail server accepted is not tracked further.
-* Refunds are always for the full amount, at the locked rate; returns are for the whole order, with no partial returns,
-  exchanges or shipping labels. There are no discount codes or tax. Refunds go
-  through whatever `PaymentGateway` is configured (offline in development); QPay refunds were not run in the sandbox.
-* Reviews have no photos, "helpful" votes or replies, and cannot be reported by customers (only hidden by an administrator).
+* Үлдэгдэл хэмжээ тус бүрээр биш барааны хэмжээнд (dataset-д байхгүй). Жагсаалт, төстэй барааны cache (60 секунд-5
+  минут) сүүлийн ширхэг нөөцлөгдсөний дараа богино хугацаанд "байгаа" гэж харуулж болно.
+* Гадны нэвтрэлтийн цорын ганц үйлчилгээ нь Google.
+* Бүртгэл имэйл байгаа эсэхийг илчилдэг (409). Хязгаартай; өөр арга нь имэйл баталгаажуулалт шаардана.
+* Имэйл зөвхөн `MAIL_MODE=smtp`-ийг жинхэнэ үйлчилгээтэй тохируулсан үед гадагш гарна (хөгжүүлэлт Mailpit эсвэл log).
+  Буцаж ирсэн (bounce) имэйлийг боловсруулдаггүй, имэйл сервер хүлээж авсны дараа хянадаггүй.
+* Буцаалт үргэлж бүтэн дүнгээр, захиалга бүхэлдээ: хэсэгчилсэн буцаалт, солилт, илгээх шошго, хөнгөлөлтийн код, татвар
+  байхгүй. Буцаалт тохируулсан `PaymentGateway`-ээр явна (хөгжүүлэлтэд offline). QPay-ийн буцаалтыг sandbox дээр
+  туршаагүй.
+* Сэтгэгдэлд зураг, "тустай" санал, хариу байхгүй. Худалдан авагч мэдээлэх боломжгүй (зөвхөн админ нууна).

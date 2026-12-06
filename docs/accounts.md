@@ -1,221 +1,238 @@
-# Accounts: phone, email, codes and devices
+# Account: утас, имэйл, код, төхөөрөмж
 
-Who people are and how they get back in. The session mechanics (access and refresh tokens, cookies, CSRF, the guest cart merge)
-are in [`commerce.md`](commerce.md); this page covers the sign-in methods and what a signed-in person can change.
+Хэрэглэгч хэн болох, account-даа яаж буцаж орох тухай. Session-ий ажиллагаа (access ба refresh token, cookie, CSRF,
+зочны сагс нэгтгэх) [`commerce.md`](commerce.md)-д бий. Энэ хуудас нэвтрэх аргууд болон нэвтэрсэн хүний өөрчилж
+чаддаг зүйлсийг тайлбарлана.
 
-## The model
+## Загвар
 
-An account has **a phone number, an email, or both**. Either can be added, changed or removed later, as long as one remains
-(the database refuses an account with neither: `ck_users_contact_present`).
+Account **утасны дугаар, имэйл, эсвэл хоёуланг нь** агуулна. Аль нэгийг дараа нь нэмж, солиж, хасаж болно, гэхдээ
+дор хаяж нэг нь үлдэнэ (хоёулангүй account-ыг өгөгдлийн сан татгалзана: `ck_users_contact_present`).
 
-| Column | Meaning |
+| Багана | Утга |
 | --- | --- |
-| `users.email` | lower-case, unique, **nullable** (an account made with a phone number has none until it adds one) |
-| `users.phone` | E.164 (`+14155552671`), unique, nullable, checked by `ck_users_phone_e164`. Whatever the person types is normalised first (`core/phone.py`, the `phonenumbers` package; numbers without a country code are read in `DEFAULT_PHONE_REGION`) |
-| `email_verified_at`, `phone_verified_at` | set when a code sent to it was confirmed (Google also vouches for an email). Unverified emails still sign in with a password; nothing is blocked on verification |
-| `password_hash` | nullable: accounts that use codes or Google have none |
+| `users.email` | жижиг үсгээр, давтагдахгүй, **хоосон байж болно** (утсаар үүсгэсэн account имэйл нэмэх хүртэл хоосон) |
+| `users.phone` | E.164 (`+14155552671`), давтагдахгүй, хоосон байж болно, `ck_users_phone_e164` шалгана. Хүний бичсэнийг эхлээд нэг хэлбэрт оруулна (`core/phone.py`, `phonenumbers` package; улсын кодгүй бол `DEFAULT_PHONE_REGION`-ийнх гэж уншина) |
+| `email_verified_at`, `phone_verified_at` | тэр хаяг руу илгээсэн кодоор баталгаажсан үед бөглөгдөнө (имэйлийг Google ч баталдаг). Баталгаажаагүй имэйлээр нууц үгээр нэвтэрсээр болно, баталгаажаагүйгээс болж юу ч хаагдахгүй |
+| `password_hash` | хоосон байж болно: код эсвэл Google ашигладаг account-д нууц үггүй |
 
-Code that needs "a name for the account" in logs, failure counters or event actors uses `User.identifier` (email, else phone).
-Phone-only customers give an **email at checkout** (`contact_email` in `POST /checkout`, required only when the account has none)
-because order updates are emailed; it is stored on the order, not on the account.
+Log, алдааны тоолуур, event-ийн гүйцэтгэгчид "account-ын нэр" хэрэгтэй бол `User.identifier` ашиглана (имэйл, эс бөгөөс
+утас). Зөвхөн утастай хэрэглэгч **checkout дээр имэйлээ өгнө** (`POST /checkout`-ийн `contact_email`, account имэйлгүй үед
+л заавал), учир нь захиалгын мэдээлэл имэйлээр очдог. Энэ имэйл account-д бус захиалгад хадгалагдана.
 
-## One-time codes
+## Нэг удаагийн код
 
-Six digits, sent by SMS (phone) or email. They power sign-in, adding or changing a phone or email, confirming an email and
-resetting a password. Table `otp_challenges`; `services/accounts/otp.py`.
+Зургаан оронтой тоо, SMS эсвэл имэйлээр очно. Нэвтрэх, утас эсвэл имэйл нэмэх, солих, имэйл баталгаажуулах, нууц үг
+сэргээхэд ашиглана. Хүснэгт `otp_challenges`, код `services/accounts/otp.py`.
 
-* Only an HMAC of the code is stored (keyed by `JWT_SECRET`, bound to the purpose and the destination), so a database leak does
-  not reveal live codes, and a code for one purpose or number is useless for another.
-* Good for `OTP_TTL_SECONDS` (5 min), `OTP_MAX_ATTEMPTS` wrong guesses (5), once. Asking for a new code retires the old one.
-* A new code can be asked for after `OTP_RESEND_SECONDS` (60) and at most `OTP_MAX_SENDS_PER_HOUR` (5) per destination; the route
-  adds a per-address limit (`RATE_LIMIT_OTP_SEND`, `RATE_LIMIT_OTP_VERIFY`). The checks live in the **database**, not Redis, so
-  they fail closed.
-* A wrong guess is counted even though the request fails (the verify transaction commits before the error is raised).
-* Asking for a code never reveals whether an account exists: sign-in and sign-up are one step, and "forgot password" answers
-  `202` for unknown accounts too (it records the challenge, so even the cooldown looks the same, but sends nothing).
+* Кодын зөвхөн HMAC-ыг хадгална (`JWT_SECRET`-ээр түлхүүрлэж, зорилго ба хүлээн авагчид уясан). Тиймээс өгөгдлийн сан
+  алдагдсан ч идэвхтэй код задрахгүй. Нэг зорилго эсвэл дугаарын код өөрт нь л хүчинтэй.
+* `OTP_TTL_SECONDS` (5 минут) хүчинтэй, `OTP_MAX_ATTEMPTS` (5) буруу оролдлого зөвшөөрнө, нэг л удаа ашиглана. Шинэ код
+  авахад хуучин нь хүчингүй болно.
+* `OTP_RESEND_SECONDS` (60) өнгөрсний дараа шинэ код авч болно, нэг хүлээн авагчид цагт хамгийн ихдээ
+  `OTP_MAX_SENDS_PER_HOUR` (5). Route нь хаяг тус бүрийн хязгаар нэмнэ (`RATE_LIMIT_OTP_SEND`, `RATE_LIMIT_OTP_VERIFY`).
+  Эдгээр шалгалт Redis-д биш **өгөгдлийн санд** байдаг тул алдаа гарвал хаалттай тал руугаа унана.
+* Хүсэлт амжилтгүй болсон ч буруу оролдлого тоологдоно (алдаа гаргахын өмнө verify transaction commit хийнэ).
+* Код хүсэхэд account байгаа эсэх хэзээ ч мэдэгдэхгүй: нэвтрэх, бүртгүүлэх нэг алхам. "Нууц үгээ мартсан" нь байхгүй
+  account-д ч `202` буцаана (challenge бичдэг тул хүлээх хугацаа хүртэл адил харагдана, гэхдээ юу ч илгээхгүй).
 
 ### SMS
 
-`core/sms.py` is an interface like `Mailer` and `PaymentGateway`: `SMS_MODE=console` (default) writes the message to the API log,
-so in development **read the code from the `make api` output** (`"event": "sms_sent"`); `SMS_MODE=twilio` sends it through Twilio
-(`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`). `APP_ENV=prod` refuses the console sender and a fixed code.
+`core/sms.py` нь `Mailer`, `PaymentGateway` шиг interface. `SMS_MODE=console` (анхдагч) мессежийг API-ийн log-д бичнэ,
+тиймээс хөгжүүлэлтэд **кодыг `make api`-ийн гаралтаас уншина** (`"event": "sms_sent"`). `SMS_MODE=twilio` Twilio-оор
+илгээнэ (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`). `APP_ENV=prod` console илгээгч болон тогтмол
+кодыг татгалзана.
 
-### Email
+### Имэйл
 
-Email subjects and bodies, SMS texts and API error messages are written in Mongolian (the web app shows its own localized
-message per error `type`). A Mongolian SMS is encoded as UCS-2, so one message holds 70 characters instead of 160: the code
-text is kept short.
+Имэйлийн гарчиг, бичвэр, SMS, API-ийн алдааны мессеж монголоор (вэб апп алдааны `type` бүрт өөрийн орчуулгыг
+харуулна). Монгол SMS UCS-2-оор кодлогддог тул нэг мессежид 160 биш 70 тэмдэгт багтана. Иймд кодын бичвэр богино.
 
-`core/mail.py` follows the same pattern. `MAIL_MODE=smtp` (the `.env.example` default) delivers through SMTP with `SmtpMailer`;
-`MAIL_MODE=console` only logs (the code default, so tests never open a socket). In development `make infra` starts
-[Mailpit](https://mailpit.axllent.org), a local mail catcher: every email the API sends (codes, welcome, order updates) lands in
-<http://localhost:8025> and never leaves the machine, so it costs nothing and needs no account. In production point
-`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=true` and `MAIL_FROM` at a real provider;
-`APP_ENV=prod` refuses `MAIL_MODE=console`.
+`core/mail.py` ижил хэв маягтай. `MAIL_MODE=smtp` (`.env.example`-ийн анхдагч) `SmtpMailer`-ээр SMTP руу илгээнэ.
+`MAIL_MODE=console` зөвхөн log-д бичнэ (кодын анхдагч, тиймээс тест холболт нээхгүй). Хөгжүүлэлтэд `make infra`
+[Mailpit](https://mailpit.axllent.org)-ийг асаана: API-ийн илгээсэн имэйл бүр (код, тавтай морил, захиалгын мэдээлэл)
+<http://localhost:8025> дээр харагдах ба компьютерээс гарахгүй тул үнэгүй, account хэрэггүй. Production-д
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=true`, `MAIL_FROM`-ийг жинхэнэ үйлчилгээ рүү
+заана. `APP_ENV=prod` `MAIL_MODE=console`-ийг татгалзана.
 
-A failed SMTP send is handled by what the email is for.
+SMTP илгээлт унавал имэйлийн зорилгоос хамаарна:
 
-* **A one-time code** is sent at once, while the person waits: if it cannot be delivered the answer is `503`
-  (`email-unavailable`) so they know to retry. Codes are never written to the outbox, so no code is stored as text.
-* **Every other email** (welcome, order status, payment confirmation, cancellations and returns, security notices) goes through
-  the outbox below. No request waits for SMTP.
+* **Нэг удаагийн код** хүн хүлээж байх үед шууд илгээгддэг. Хүргэж чадахгүй бол `503` (`email-unavailable`) буцаах тул
+  дахин оролдохоо мэднэ. Код outbox-д хэзээ ч бичигдэхгүй, тиймээс бичвэрээрээ хадгалагдахгүй.
+* **Бусад бүх имэйл** (тавтай морил, захиалгын төлөв, төлбөрийн баталгаа, цуцлалт ба буцаалт, аюулгүй байдлын мэдэгдэл)
+  доорх дарааллаар явна. Ямар ч хүсэлт SMTP-г хүлээхгүй.
 
-### The email outbox
+### Имэйлийн дараалал
 
-`queue_email` writes the message to `email_outbox` **in the same transaction as the change it reports** (`services/system/outbox.py`):
-a rolled-back change sends nothing, and a committed one cannot be forgotten, even if the server stops right after. A worker in
-the API process looks for due messages every `OUTBOX_POLL_SECONDS` (5). It claims up to 8 with `FOR UPDATE SKIP LOCKED` plus a
-5-minute lease, so several API processes can run, no transaction is open during the SMTP call, and a message whose worker died
-is picked up again. One send is cut off after 30 s (the SMTP timeout applies to each reply, not to the whole message), so a
-batch always finishes inside its lease.
+`queue_email` мессежийг `email_outbox`-д **мэдэгдэж буй өөрчлөлттэй нэг transaction-д** бичнэ
+(`services/system/outbox.py`). Буцаагдсан өөрчлөлт юу ч илгээхгүй. Commit хийгдсэн өөрчлөлтийн имэйл сервер тэр даруй
+унтарсан ч мартагдахгүй.
 
-A failed send is retried after 1 min, 5 min, 15 min, 1 h, 3 h, 6 h and 24 h (8 attempts, about 35 hours), then marked `failed`
-and logged as `email_gave_up`. The text is erased as soon as a message is sent. Delivery is **at least once**: if the process
-stops after the SMTP server accepted a message and before that was recorded, it is sent twice.
+API process доторх worker `OUTBOX_POLL_SECONDS` (5) тутам цаг нь болсон мессежийг хайна. `FOR UPDATE SKIP LOCKED` ба
+5 минутын lease-ээр 8 хүртэлийг авдаг тул хэд хэдэн API process зэрэг ажиллаж болно, SMTP дуудлагын үеэр transaction
+нээлттэй байхгүй, worker нь унтарсан мессежийг дахин авна. Нэг илгээлтийг 30 секундэд тасална (SMTP timeout мессежид
+бүхэлд нь бус хариу бүрт үйлчилдэг), тиймээс багц үргэлж lease дотроо дуусна.
+
+Унасан илгээлтийг 1 мин, 5 мин, 15 мин, 1 цаг, 3 цаг, 6 цаг, 24 цагийн дараа дахин оролдоно (нийт 8 оролдлого,
+ойролцоогоор 35 цаг). Дараа нь `failed` болгож, `email_gave_up` гэж log-д бичнэ. Илгээгдмэгц бичвэрийг устгана.
+Хүргэлт **дор хаяж нэг удаа**: SMTP сервер хүлээж авсны дараа, үүнийг бичихээс өмнө process зогсвол имэйл хоёр удаа
+очно.
 
 ```bash
-make outbox          # how many are pending, sent and failed; failed ones with masked addresses and no text
-make outbox-retry    # after fixing SMTP: queue the failed ones again
+make outbox          # хүлээж буй, илгээсэн, унасан тоо; унасных нь хаяг нуугдсан, бичвэргүй
+make outbox-retry    # SMTP-г зассаны дараа унасныг дахин дараалалд оруулна
 ```
 
-## Keeping and deleting data
+## Өгөгдөл хадгалах, устгах
 
-`services/system/housekeeping.py` runs about a minute after the API starts and then every `HOUSEKEEPING_INTERVAL_SECONDS` (1 hour),
-deleting in batches of 1 000. The periods are shop policy chosen for this project, **not checked against Mongolian law**:
+`services/system/housekeeping.py` API асснаас минут орчмын дараа, дараа нь `HOUSEKEEPING_INTERVAL_SECONDS` (1 цаг)
+тутам ажиллаж, 1000-аар багцлан устгана. Хугацаанууд энэ төсөлд сонгосон дэлгүүрийн бодлого бөгөөд **монгол хуультай
+тулгаагүй**:
 
-| Data | Deleted | Setting |
+| Өгөгдөл | Хэзээ устгах | Тохиргоо |
 | --- | --- | --- |
-| One-time code records (address or number) | after 24 hours (the send limit only looks back one hour) | `OTP_RETENTION_HOURS` |
-| Refresh tokens (device and IP) | 30 days after they expire. The first row of a login that is still alive stays: it says when you signed in | `REFRESH_TOKEN_RETENTION_DAYS` |
-| Security activity | after 180 days | `SECURITY_EVENT_RETENTION_DAYS` |
-| Sent / failed outbox messages | after 7 / 30 days (a waiting one is never deleted) | `EMAIL_SENT_RETENTION_DAYS`, `EMAIL_FAILED_RETENTION_DAYS` |
-| Abandoned guest bags | after 30 days (`OrderExpirer`) | `CART_GUEST_TTL_DAYS` |
+| Нэг удаагийн кодын бичлэг (хаяг, дугаар) | 24 цагийн дараа (илгээх хязгаар зөвхөн сүүлийн 1 цагийг тоолдог) | `OTP_RETENTION_HOURS` |
+| Refresh token (төхөөрөмж, IP) | дууссанаас 30 хоногийн дараа. Идэвхтэй нэвтрэлтийн эхний мөр үлдэнэ: хэзээ нэвтэрснийг харуулдаг | `REFRESH_TOKEN_RETENTION_DAYS` |
+| Аюулгүй байдлын үйлдэл | 180 хоногийн дараа | `SECURITY_EVENT_RETENTION_DAYS` |
+| Илгээсэн / унасан outbox мессеж | 7 / 30 хоногийн дараа (хүлээж буйг хэзээ ч устгахгүй) | `EMAIL_SENT_RETENTION_DAYS`, `EMAIL_FAILED_RETENTION_DAYS` |
+| Орхисон зочны сагс | 30 хоногийн дараа (`OrderExpirer`) | `CART_GUEST_TTL_DAYS` |
 
-Orders and the staff activity log are not deleted.
+Захиалга болон ажилтны үйлдлийн журналыг устгахгүй.
 
-**Deleting an account** keeps the anonymised `users` row (orders point at it), so nothing cascades. It removes, in the same
-transaction: addresses, saved items, the bag, the Google link, every login, the security activity, one-time code records for the
-account and for its email and phone, finished outbox messages to its addresses (a waiting one, such as a refund notice, is
-still delivered), and what the person typed in a cancellation or return request (the reason category stays). **What stays:** each
-order with the email, name, address and phone given for it, and reviews, shown without the name. Whether the law requires keeping
-those, and for how long, **needs to be checked before launch**. Migration `e4b8f2a6c173` applied the same clean-up to accounts
-deleted earlier.
+**Account устгахад** захиалга тийш заадаг тул нэр, имэйлгүй болгосон `users` мөр үлдэнэ, ингэснээр cascade устгалт
+болохгүй. Нэг transaction-д дараах зүйлсийг устгана: хаяг, хадгалсан бараа, сагс, Google холбоос, бүх нэвтрэлт,
+аюулгүй байдлын үйлдэл, account болон түүний имэйл, утасны нэг удаагийн кодын бичлэг, хаяг руу нь явсан дууссан
+outbox мессеж (буцаалтын мэдэгдэл зэрэг хүлээж буй мессеж хүргэгдэнэ), цуцлах, буцаах хүсэлтэд бичсэн тайлбар
+(шалтгааны ангилал үлдэнэ). **Үлдэх зүйл:** захиалга бүр (түүнд өгсөн имэйл, нэр, хаяг, утастай нь) ба нэргүй харагдах
+сэтгэгдэл. Хууль эдгээрийг хадгалахыг шаардах эсэх, хэр удаан гэдгийг **нээхийн өмнө шалгах хэрэгтэй**.
 
-### Trying real SMS for free
+### Жинхэнэ SMS-ийг үнэгүй турших
 
-Sending to real phones costs money, so development uses `SMS_MODE=console`. To see one real text on your own phone, a
-[Twilio trial](https://www.twilio.com/docs/usage/trials) account gives free credit but only sends to phone numbers you have
-verified in the Twilio console (messages start with "Sent from a Twilio Trial account"). Set `SMS_MODE=twilio` and the three
-`TWILIO_*` values in your untracked `.env`, then sign in with that number. Check in the console that your country is supported.
+Жинхэнэ утас руу илгээх төлбөртэй тул хөгжүүлэлт `SMS_MODE=console` ашиглана. Өөрийн утсанд нэг жинхэнэ SMS харах бол
+[Twilio trial](https://www.twilio.com/docs/usage/trials) account үнэгүй credit өгнө. Гэхдээ зөвхөн Twilio console дээр
+баталгаажуулсан дугаар руу илгээнэ (мессеж "Sent from a Twilio Trial account" гэж эхэлнэ). git-д ордоггүй `.env`-д
+`SMS_MODE=twilio` болон гурван `TWILIO_*` утгыг тавиад тэр дугаараар нэвтэрнэ. Танай улс дэмжигддэг эсэхийг console-д
+шалгана.
 
-`OTP_DEV_CODE=000000` makes every code that value. It exists for the end-to-end tests and demos, and is refused in production.
+`OTP_DEV_CODE=000000` бүх кодыг энэ утгатай болгоно. End-to-end тест, demo-д зориулсан, production-д хориотой.
 
-## Endpoints (`/api/v1/auth`)
+## Endpoint (`/api/v1/auth`)
 
-Everything here is under the same-origin check and `no-store`.
+Энд байгаа бүхэн same-origin шалгалт ба `no-store`-той.
 
-| Endpoint | What it does |
+| Endpoint | Юу хийдэг |
 | --- | --- |
-| `POST /reauth/request` | a code to the account's email (else phone) that confirms a sensitive change on an account **without a password** (see below). Does nothing for accounts with one |
-| `GET /2fa`, `POST /2fa/setup` `{password}`, `POST /2fa/enable` `{code}` | staff two-factor sign-in (see "Staff sign-in") |
-| `POST /otp/request` `{destination}` | send a sign-in code to a phone number or email. Always `202` for a valid destination. `422` invalid, `429` too soon, `503` SMS or email failed |
-| `POST /otp/verify` `{destination, code}` | sign in, **creating the account on first use**; merges the guest cart; `is_new_user` tells the page to ask for a name. `400` wrong/expired, `429` too many guesses |
-| `POST /password/forgot` `{destination}` | `202` always; a code goes to the account's phone or email |
-| `POST /password/reset` `{destination, code, new_password}` | sets the password, ends **every** login, signs this browser in |
-| `POST /email/verify/request`, `/email/verify/confirm` `{code}` | confirm the email the account already has |
-| `POST /phone/request` `{phone, current_password?}`, `POST /phone/confirm` `{phone, code}` | add or replace the phone: the code goes to the **new** number, and only the person who asked can use it. `409 phone-taken` if another account has it |
-| `DELETE /phone` `{current_password?}` | remove it; `409 last-sign-in-method` if there is no email |
-| `POST /email/request`, `POST /email/confirm`, `DELETE /email` | the same for the email. Removing the email also removes the password (it needs the email to be used) |
-| `GET /sessions` | the open logins: device ("Chrome on macOS"), address, when it began and was last used, and which is this browser |
-| `DELETE /sessions/{id}` | sign one device out (`404` if it is not yours or already over); if it is this browser the cookies are cleared |
-| `POST /sessions/revoke-others` | sign out everywhere except this browser |
+| `POST /reauth/request` | **нууц үггүй** account дээрх чухал өөрчлөлтийг баталгаажуулах кодыг account-ын имэйл (эс бөгөөс утас) руу илгээнэ (доор үзнэ). Нууц үгтэй account-д юу ч хийхгүй |
+| `GET /2fa`, `POST /2fa/setup` `{password}`, `POST /2fa/enable` `{code}` | ажилтны хоёр шатлалт нэвтрэлт ("Ажилтны нэвтрэлт") |
+| `POST /otp/request` `{destination}` | утас эсвэл имэйл рүү нэвтрэх код илгээнэ. Хүчинтэй хүлээн авагчид үргэлж `202`. `422` буруу, `429` хэт эрт, `503` SMS эсвэл имэйл унасан |
+| `POST /otp/verify` `{destination, code}` | нэвтрүүлнэ, **анх удаа бол account үүсгэнэ**; зочны сагсыг нэгтгэнэ; `is_new_user` бол хуудас нэр асууна. `400` буруу эсвэл хугацаа дууссан, `429` хэт олон оролдлого |
+| `POST /password/forgot` `{destination}` | үргэлж `202`; account-ын утас эсвэл имэйл рүү код очно |
+| `POST /password/reset` `{destination, code, new_password}` | нууц үг тавьж, **бүх** нэвтрэлтийг дуусгаад, энэ browser-ийг нэвтрүүлнэ |
+| `POST /email/verify/request`, `/email/verify/confirm` `{code}` | account-д аль хэдийн байгаа имэйлийг баталгаажуулна |
+| `POST /phone/request` `{phone, current_password?}`, `POST /phone/confirm` `{phone, code}` | утас нэмэх, солих: код **шинэ** дугаар руу очно, зөвхөн хүссэн хүн ашиглана. Өөр account-ынх бол `409 phone-taken` |
+| `DELETE /phone` `{current_password?}` | утас хасна; имэйлгүй бол `409 last-sign-in-method` |
+| `POST /email/request`, `POST /email/confirm`, `DELETE /email` | имэйлд мөн адил. Имэйл хасахад нууц үг ч устана (нууц үг имэйл шаарддаг) |
+| `GET /sessions` | нээлттэй нэвтрэлтүүд: төхөөрөмж ("Chrome on macOS"), хаяг, эхэлсэн, сүүлд ашигласан цаг, аль нь энэ browser |
+| `DELETE /sessions/{id}` | нэг төхөөрөмжөөс гаргана (таных биш эсвэл дууссан бол `404`); энэ browser бол cookie цэвэрлэнэ |
+| `POST /sessions/revoke-others` | энэ browser-оос бусад бүхнээс гаргана |
 
-A signed-in session alone never changes how an account is signed in to, and never deletes it (the "step-up" rule of the
-OWASP Authentication cheat sheet). An account **with a password** sends `current_password` (`password` when deleting; wrong:
-`403`, counted against the same per-account failure limit as login). An account **without one** (codes or Google only) sends
-`reauth_code`, a fresh one-time code from `POST /reauth/request` (purpose `reauth`, single use); without it the answer is `403
-reauth-required`. This covers setting a first password, adding, replacing and removing the phone or email, and deleting.
+Зөвхөн нэвтэрсэн session нэвтрэх аргыг хэзээ ч өөрчлөхгүй, account устгахгүй (OWASP Authentication cheat sheet-ийн
+"step-up" дүрэм):
 
-`DELETE /me` also answers `409 open-orders` (with `count`) while the account has an order that is `pending`, `paid` or
-`shipped`: the owner could no longer follow it or get help with it. The check is repeated inside the deleting transaction under
-the same per-user lock checkout takes.
+* **Нууц үгтэй** account `current_password` явуулна (устгахдаа `password`). Буруу бол `403`, нэвтрэлтийн нэг account-ын
+  алдааны хязгаарт тоологдоно.
+* **Нууц үггүй** account (зөвхөн код эсвэл Google) `reauth_code` явуулна: `POST /reauth/request`-ийн шинэ нэг удаагийн код
+  (зорилго `reauth`, нэг удаа). Байхгүй бол `403 reauth-required`.
 
-## Staff sign-in
+Анхны нууц үг тавих, утас эсвэл имэйл нэмэх, солих, хасах, account устгахад энэ дүрэм үйлчилнэ.
 
-Administrators and warehouse workers sign in with **their password only**:
+Account-д `pending`, `paid`, `shipped` төлөвтэй захиалга байвал `DELETE /me` `409 open-orders` (`count`-той) буцаана:
+эзэн нь захиалгаа дагах, тусламж авах боломжгүй болно. Устгах transaction дотор, checkout-ын авдаг хэрэглэгчийн lock-той
+нөхцөлд дахин шалгана.
 
-* No one-time codes: `POST /otp/request` for a staff address answers the usual `202` but sends nothing, and `/otp/verify` fails
-  like a wrong code even if the code is right (for example a fixed development code). Nothing on the account is touched.
-* No Google: the callback ends on `/login?error=google_failed`, links nothing and keeps the password.
-* No wishlist or address book (`403`, like the bag and checkout), and the web app shows them only their profile.
-* A password reset by code works **only for staff who have two-factor sign-in on**; it changes the password but signs nobody in
-  (`403 sign-in-required`), so the second factor is still needed. The daily failed-login count is not cleared for staff.
-  Without two-factor sign-in the way back in is the server command (`make create-admin EMAIL=...`).
+## Ажилтны нэвтрэлт
 
-### Two-factor sign-in (TOTP)
+Админ, агуулахын ажилтан **зөвхөн нууц үгээрээ** нэвтэрнэ:
 
-RFC 6238 codes (SHA-1, 6 digits, 30 s) from any authenticator app (`core/totp.py`).
+* Нэг удаагийн код байхгүй: ажилтны хаягт `POST /otp/request` ердийн `202` буцаах боловч юу ч илгээхгүй. `/otp/verify`
+  код зөв байсан ч (жишээ нь хөгжүүлэлтийн тогтмол код) буруу код шиг унана. Account өөрчлөгдөхгүй.
+* Google байхгүй: callback `/login?error=google_failed` дээр дуусна, юу ч холбохгүй, нууц үг хэвээр.
+* Хадгалсан бараа, хаягийн дэвтэр байхгүй (сагс, checkout шиг `403`). Вэб зөвхөн «Миний мэдээлэл»-ийг харуулна.
+* Кодоор нууц үг сэргээх нь **зөвхөн хоёр шатлалт нэвтрэлт асаасан ажилтанд** ажиллана. Нууц үгийг солих боловч нэвтрүүлэхгүй
+  (`403 sign-in-required`), тиймээс хоёр дахь шат хэрэгтэй хэвээр. Ажилтны өдрийн амжилтгүй нэвтрэлтийн тоо
+  цэвэрлэгдэхгүй. Хоёр шатлалт нэвтрэлтгүй бол буцаж орох арга нь серверийн тушаал
+  (`make create-admin EMAIL=...`).
 
-* **Set up** on `/account/profile`: password, scan the QR (an SVG data URI made on the server with `segno`; the secret never goes
-  to a third party), enter the first code. Ten single-use recovery codes are shown **once**. Every other login ends.
-* **Signing in** then needs `totp_code` with the password: `401 totp-required` (only after a correct password) or `401
-  totp-invalid`. A wrong code counts against the login failure limits. Each TOTP time step and each recovery code works once
-  (the user row is locked while it is checked). One step of clock drift either way is allowed.
-* **Storage.** The secret is encrypted with AES-GCM under a key derived from `JWT_SECRET` (`core/secret_box.py`); recovery codes
-  are stored as hashes. So two-factor sign-in needs a **configured** `JWT_SECRET` (setup answers `503 totp-unavailable`
-  otherwise), and **changing `JWT_SECRET` means running `make reset-2fa` for every member of staff**.
-* **Required or not.** `STAFF_2FA_REQUIRED=true` (always on when `APP_ENV=prod`) closes the back-office API with `403
-  totp-setup-required` until it is set up; `/admin` shows the setup screen instead. In development it is optional.
-* **Lost phone.** Use a recovery code, or `make reset-2fa EMAIL=...` on the server (also ends every login). There is no way to
-  turn it off from the web, so a stolen session cannot remove it.
-* **Enrol new staff right away.** Until someone enrols, whoever knows the password can enrol their own app. The owner is emailed
-  when it is turned on.
+### Хоёр шатлалт нэвтрэлт (TOTP)
 
-### Rules worth knowing
+Аль ч баталгаажуулагч апп-ын RFC 6238 код (SHA-1, 6 орон, 30 секунд; `core/totp.py`).
 
-* **Email codes and old passwords.** If someone signs in with an email code and the address was never verified, a password on
-  that account is **removed** and its other logins end: whoever registered an unverified address first might not own it, and the
-  code proves who does (the same rule as signing in with Google, see `commerce.md`). The owner is emailed when this happens.
-  It never applies to staff, who cannot sign in with a code.
-* **Devices.** `refresh_tokens` records the User-Agent and address of the request that created each login (copied along when a
-  token rotates). `describe_device` turns the header into a short label. Revoking a login revokes its whole token family.
-* **Security activity.** `security_events` (migration `a9d3e5f7b126`) gets one row per sign-in (`login`, with the method
-  `password`, `otp` or `google`), failed password attempt on an account that exists (`login_failed`; an unknown email leaves nothing),
-  `new_device`, `password_changed`, `password_reset`, `sessions_revoked`, `email_changed`, `phone_changed` and `two_factor_enabled`, written in the same
-  transaction as the action so a refused action leaves no row. `GET /auth/security-events` returns your last 30, newest first, with the
-  device label and the address with its last part hidden (`203.0.113.x`). The profile shows them under **Security activity**.
-* **New device.** A sign-in whose User-Agent is not familiar is a `new_device`: an email to the owner with the device and the
-  time is queued with the sign-in (`AuthService.queue_notice`). Familiar means a stored refresh token or a **successful** `login`
-  event with that User-Agent, so a device is remembered as long as security activity is kept. The one sign-in that is never
-  "new" is the one that creates the account: the caller says so (`first_sign_in`), instead of guessing from rows that are
-  cleaned up. Phone-only accounts get the event but no message.
-* **Notices.** Changing or resetting the password tells the owner's email; changing the email tells the **old** address, so someone who
-  took over an account cannot move it quietly.
-* **Daily limit.** On top of 5 failures per 5 minutes per email there is `RATE_LIMIT_LOGIN_EMAIL_DAILY` (20 per day): the next attempt is a
-  429 even with the right password, and the owner gets one email when the limit is reached. A successful sign-in does not reset the daily
-  count; changing or resetting the password does.
-* **Weak passwords.** Length (10 to 128) stays the schema's rule; `core/passwords.py` also refuses, with `urn:angel:problem:weak-password`
-  and a `reason` (`common`, `repeated`, `contains_identity`), a password in `core/common_passwords.txt` or a common word with a few
-  characters added (`password1234`, not `password-horse-battery-staple`), one made of one or two characters, and one that contains
-  the owner's name or the email's local part. There is deliberately no call to a breach service: no part of a password leaves the
-  server. On a reset the check runs *before* the code is spent. The web mirrors the first two rules in `password-strength.ts` for the
-  strength meter; the API decides.
-* **Staff sessions.** An administrator's or warehouse worker's refresh token lives `STAFF_REFRESH_TTL_HOURS` (12) after its last use,
-  and each rotation starts the window again (an idle timeout, not an absolute one).
-* **Deleting an account** anonymises it as before; the typed confirmation is now the email, or the phone number if there is no email
-  (`DeleteAccountRequest.confirm`), and the phone and verification times are cleared.
+* **Тохируулах** (`/account/profile`): нууц үг, QR уншуулах (сервер дээр `segno`-оор үүсгэсэн SVG data URI; нууц утга
+  гуравдагч этгээд рүү явахгүй), эхний кодоо оруулах. Нэг удаа ашиглах 10 сэргээх код **ганц удаа** харагдана. Бусад бүх
+  нэвтрэлт дуусна.
+* **Нэвтрэх:** нууц үгтэй хамт `totp_code` хэрэгтэй: `401 totp-required` (зөвхөн нууц үг зөв байсны дараа) эсвэл `401
+  totp-invalid`. Буруу код нэвтрэлтийн алдааны хязгаарт тоологдоно. TOTP-ийн цагийн алхам, сэргээх код тус бүр нэг л удаа
+  хүчинтэй (шалгах үед хэрэглэгчийн мөрийг lock хийнэ). Цагийн зөрүү хоёр тийш нэг алхам зөвшөөрнө.
+* **Хадгалалт:** нууц түлхүүрийг `JWT_SECRET`-ээс гаргасан түлхүүрээр AES-GCM-ээр шифрлэнэ (`core/secret_box.py`).
+  Сэргээх кодыг hash хэлбэрээр хадгална. Тиймээс **тохируулсан** `JWT_SECRET` хэрэгтэй (үгүй бол `503
+  totp-unavailable`), **`JWT_SECRET`-ийг солибол ажилтан бүрд `make reset-2fa` ажиллуулна**.
+* **Заавал эсэх:** `STAFF_2FA_REQUIRED=true` (`APP_ENV=prod` үед үргэлж асаалттай) бол тохируулах хүртэл удирдлагын API
+  `403 totp-setup-required` буцаах ба `/admin` тохируулах дэлгэц харуулна. Хөгжүүлэлтэд заавал биш.
+* **Утсаа алдвал:** сэргээх код ашиглах, эсвэл сервер дээр `make reset-2fa EMAIL=...` (бүх нэвтрэлтийг дуусгана). Вэбээс
+  унтраах арга байхгүй тул хулгайлагдсан session үүнийг арилгаж чадахгүй.
+* **Шинэ ажилтныг тэр даруй бүртгүүлнэ:** тохируулах хүртэл нууц үгийг мэдэх хэн ч өөрийн апп-аа холбож чадна. Асаахад
+  эзэнд имэйл очно.
 
-## The web app
+### Мэдэж байх дүрмүүд
 
-* `/login`: a **Phone | Email** tab bar (a sliding thumb, CSS only). Phone: country picker and number (formatted as typed by
-  `libphonenumber-js`, sent in international format) -> six boxes (`OtpInput`: paste, browser autofill via
-  `autocomplete="one-time-code"`, Backspace and arrows, shake on a wrong code) -> for a new account, "What should we call you?".
-  Email: the password form, with "Email me a code instead". `?method=email` opens that tab.
-* `/forgot-password`: destination, then code and new password.
-* `/account/profile`: **How you sign in** shows the phone number and email with their verified state and Add / Change / Verify /
-  Remove dialogs (two steps: where, then the code; the password when there is one). **Your devices** lists the logins and signs
-  them out.
-* Checkout asks phone-only customers for an email.
+* **Имэйлийн код ба хуучин нууц үг.** Хаяг нь хэзээ ч баталгаажаагүй account-д хэн нэгэн имэйлийн кодоор нэвтэрвэл тэр
+  account-ын нууц үгийг **устгаж**, бусад нэвтрэлтийг дуусгана: баталгаажаагүй хаягаар түрүүлж бүртгүүлсэн хүн эзэн биш
+  байж болох ба код эзнийг нотолдог (Google-ээр нэвтрэхтэй адил дүрэм, `commerce.md`). Эзэнд имэйл очно. Ажилтан кодоор
+  нэвтэрдэггүй тул түүнд хэзээ ч үйлчлэхгүй.
+* **Төхөөрөмж.** `refresh_tokens` нэвтрэлт үүсгэсэн хүсэлтийн User-Agent, хаягийг бичнэ (token солигдоход хуулагдана).
+  `describe_device` header-ээс богино нэр гаргана. Нэвтрэлтийг цуцлахад тэр token-ы бүх гэр бүл хүчингүй болно.
+* **Аюулгүй байдлын түүх.** `security_events` хүснэгтэд нэвтрэлт бүр (`login`, арга нь `password`, `otp`, `google`),
+  байгаа account дээрх буруу нууц үг (`login_failed`; мэдэхгүй имэйл юу ч үлдээхгүй), `new_device`, `password_changed`,
+  `password_reset`, `sessions_revoked`, `email_changed`, `phone_changed`, `two_factor_enabled` бичигдэнэ. Үйлдэлтэйгээ
+  нэг transaction-д бичдэг тул татгалзсан үйлдэл мөр үлдээхгүй. `GET /auth/security-events` сүүлийн 30-ыг шинэ нь эхэндээ,
+  төхөөрөмжийн нэр, сүүлчийн хэсгийг нь нуусан хаягтай (`203.0.113.x`) буцаана. «Миний мэдээлэл» хуудасны **Аюулгүй
+  байдлын үйлдэл** хэсэгт харагдана.
+* **Шинэ төхөөрөмж.** Танихгүй User-Agent-аас нэвтрэх нь `new_device`: төхөөрөмж, цагийг бичсэн имэйлийг нэвтрэлттэй
+  хамт дараалалд оруулна (`AuthService.queue_notice`). Тэр User-Agent-тай хадгалсан refresh token эсвэл **амжилттай**
+  `login` event байвал "танил" гэнэ, тиймээс аюулгүй байдлын түүх хадгалагдах хугацаанд төхөөрөмжийг санана. Account
+  үүсгэж буй нэвтрэлт хэзээ ч "шинэ" биш: үүнийг дуудагч нь шууд хэлдэг (`first_sign_in`). Зөвхөн утастай account-д event
+  бичигдэх боловч мессеж явахгүй.
+* **Мэдэгдэл.** Нууц үг солих, сэргээхэд эзний имэйл рүү, имэйл солиход **хуучин** хаяг руу мэдэгдэнэ. Тиймээс account
+  булаасан хүн чимээгүй зөөж чадахгүй.
+* **Өдрийн хязгаар.** Имэйл тус бүрд 5 минутад 5 алдаанаас гадна `RATE_LIMIT_LOGIN_EMAIL_DAILY` (өдөрт 20) бий:
+  хязгаарт хүрсний дараах оролдлого нууц үг зөв ч 429 авах ба эзэнд нэг имэйл очно. Амжилттай нэвтрэлт өдрийн тоог
+  тэглэхгүй, нууц үг солих, сэргээх нь тэглэнэ.
+* **Сул нууц үг.** Урт (10-128)-ыг schema шалгана. Мөн `core/passwords.py` дараахыг `urn:angel:problem:weak-password`
+  ба `reason` (`common`, `repeated`, `contains_identity`)-тай татгалзана: `core/common_passwords.txt`-д байгаа, эсвэл
+  түгээмэл үгэнд цөөн тэмдэгт залгасан (`password1234`; `password-horse-battery-staple` биш), нэг эсвэл хоёр тэмдэгтээс
+  бүтсэн, эзний нэр эсвэл имэйлийн @-ийн өмнөх хэсгийг агуулсан. Алдагдсан нууц үгийн гадны үйлчилгээг зориуд дуудахгүй:
+  нууц үгийн ямар ч хэсэг серверээс гарахгүй. Сэргээх үед шалгалт кодыг зарцуулахаас **өмнө** ажиллана. Вэб эхний хоёр
+  дүрмийг `password-strength.ts`-д давтаж хүчийг харуулдаг, шийдвэрийг API гаргана.
+* **Ажилтны session.** Админ, агуулахын ажилтны refresh token сүүлд ашигласнаас хойш `STAFF_REFRESH_TTL_HOURS` (12) амьд.
+  Солигдох бүрд хугацаа дахин эхэлнэ (идэвхгүй байх хугацааны хязгаар, нийт хугацааных биш).
+* **Account устгах** нь нэр, имэйлгүй болгоно. Баталгаажуулахдаа имэйлээ, имэйлгүй бол утасны дугаараа бичнэ
+  (`DeleteAccountRequest.confirm`). Утас, баталгаажсан цаг цэвэрлэгдэнэ.
 
-Tests: `apps/api/tests/accounts/` (`test_otp_api.py`, `test_account_contact_api.py`, `test_sessions_api.py`), the component tests
-beside the code, and `apps/web/e2e/phone.spec.ts` (needs the API to run with `OTP_DEV_CODE=000000`, see [`e2e.md`](e2e.md)).
+## Вэб апп
+
+* `/login`: нэвтрэх, бүртгүүлэх нэг урсгал. Дээд талд "Нэвтрэх | Бүртгүүлэх" солигч (`?mode=register`) бөгөөд зөвхөн
+  эхний алхмыг өөрчилнө. "Имэйл эсвэл утасны дугаар" нэг талбар, дугаар бичихэд улсын код сонгогч гарна
+  (`libphonenumber-js` бичих явцад хэлбэржүүлж, олон улсын хэлбэрээр илгээнэ).
+  * Утас бол SMS-ээр код очно. Имэйл бол нууц үг эсвэл имэйлээр код авна. Бүртгүүлэх горимд имэйл нууц үг асуулгүй шууд
+    код авна.
+  * Кодын зургаан нүд (`OtpInput`): paste, `autocomplete="one-time-code"`-оор browser бөглөх, Backspace ба сум, буруу
+    кодод сэгсрэх.
+  * Шинэ account бол дараа нь нэрийг асууна. Аль ч алхам account байгаа эсэхийг илчлэхгүй.
+* `/forgot-password`: хүлээн авагч, дараа нь код ба шинэ нууц үг.
+* `/account/profile`: **Нэвтрэх арга** хэсэгт утас, имэйл баталгаажсан эсэх ба нэмэх, солих, баталгаажуулах, хасах dialog
+  (хоёр алхам: хаяг, дараа нь код; нууц үгтэй бол нууц үг). **Таны төхөөрөмжүүд** нэвтрэлтүүдийг жагсааж, гаргана.
+* Checkout зөвхөн утастай хэрэглэгчээс имэйл асууна.
+
+Тестүүд: `apps/api/tests/accounts/` (`test_otp_api.py`, `test_account_contact_api.py`, `test_sessions_api.py`), кодын
+хажуух компонентын тестүүд, `apps/web/e2e/phone.spec.ts` (API `OTP_DEV_CODE=000000`-тэй ажиллах ёстой,
+[`e2e.md`](e2e.md)).

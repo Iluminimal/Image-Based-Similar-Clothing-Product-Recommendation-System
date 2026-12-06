@@ -1,110 +1,124 @@
-# Architecture: where things are
+# Архитектур: юу хаана байдаг
 
-Angel is a monorepo: a Next.js storefront and admin (`apps/web`), a FastAPI backend (`apps/api`), PostgreSQL with pgvector
-for data and vector search, and Redis for caches and rate limits. This page is the map. The details of each part are in the
-other documents (index: [`README.md`](README.md)).
+Angel нэг repo дотор (monorepo) дараах хэсгүүдтэй: Next.js дэлгүүр ба удирдлагын хэсэг (`apps/web`), FastAPI backend
+(`apps/api`), өгөгдөл ба векторын хайлтад PostgreSQL + pgvector, cache ба rate limit-д Redis. Энэ хуудас бол төслийн
+зураг. Хэсэг тус бүрийн дэлгэрэнгүйг бусад баримтаас үзнэ ([жагсаалт](README.md)).
 
 ```
 angel/
 ├── apps/
-│   ├── api/                 the backend (Python package `angel`)
-│   │   ├── src/angel/       the code, see "The backend" below
-│   │   ├── tests/           pytest, laid out like the code
-│   │   └── migrations/      Alembic (one file per schema change)
-│   └── web/                 the frontend (Next.js App Router)
-│       ├── src/app/         routes: one folder per URL (storefront, /account, /checkout, /admin)
-│       ├── src/features/    the code behind the screens, one folder per feature
-│       ├── src/components/  shared UI: ui/ (shadcn), layout/, product/, forms/, motion/
-│       ├── src/lib/         API client (generated types), env, helpers
-│       └── e2e/             Playwright tests (see e2e.md)
-├── scripts/                 command-line entry points (ingest the dataset, seed demo data, benchmarks)
-├── infra/                   docker compose for Postgres + Redis (development)
-├── docs/                    these documents
-└── Makefile                 every everyday command (`make help`)
+│   ├── api/                 backend (`angel` нэртэй Python package)
+│   │   ├── src/angel/       код (доорх "Backend" хэсгийг үзнэ)
+│   │   ├── tests/           pytest, кодтой ижил бүтэцтэй
+│   │   └── migrations/      Alembic (өгөгдлийн сангийн өөрчлөлт бүрт нэг файл)
+│   └── web/                 frontend (Next.js App Router)
+│       ├── messages/        дэлгэц дээрх бичвэр: mn/, en/
+│       ├── src/app/         хуудсууд: URL бүрт нэг folder (дэлгүүр, /account, /checkout, /admin)
+│       ├── src/features/    дэлгэцүүдийн ард байгаа код, боломж бүрт нэг folder
+│       ├── src/components/  олон газар ашигладаг UI
+│       ├── src/lib/         API client (төрлүүд нь үүсгэгддэг), env, туслах функц
+│       ├── src/i18n/        хэлний тохиргоо
+│       ├── src/styles/      тусгай CSS
+│       └── e2e/             Playwright тест (e2e.md)
+├── scripts/                 command line-аас ажиллуулах скрипт (dataset ачаалах, demo өгөгдөл, хэмжилт)
+├── infra/                   Docker Compose: хөгжүүлэлтийн Postgres, Redis, Mailpit; production-ий бүтэн stack, Caddy
+├── docs/                    эдгээр баримт
+└── Makefile                 өдөр тутмын бүх тушаал (`make help`)
 ```
 
-## The backend (`apps/api/src/angel`)
+## Backend (`apps/api/src/angel`)
 
-A request travels one way down the layers and each layer only talks to the one below:
+Хүсэлт давхаргуудаар дээрээс доош нэг чиглэлд явна. Давхарга бүр зөвхөн доод давхаргатайгаа харьцана:
 
 ```
-HTTP request
+HTTP хүсэлт
    ▼
-api/        routes: parse and validate the request, call a service, return a schema. No business logic.
+api/            route: хүсэлтийг шалгаж, service дуудаж, schema буцаана. Бизнесийн дүрэм энд байхгүй.
    ▼
-services/   the rules: checkout, refunds, ranking, who may review. Decide, coordinate, send emails.
+services/       дүрмүүд: checkout, төлбөрийн буцаалт, эрэмбэлэлт, хэн сэтгэгдэл бичих. Шийдэж, зохицуулж, имэйл илгээнэ.
    ▼
-repositories/   the only code that writes SQL (SQLAlchemy queries, row locks).
+repositories/   SQL бичдэг цорын ганц код (SQLAlchemy query, мөрийн lock).
    ▼
-models/     ORM tables (Product, Order, User …); db/ holds the engine and the Base class.
+models/         ORM хүснэгтүүд (Product, Order, User …). Engine, Base class нь db/-д.
 ```
 
-Alongside them: `schemas/` (Pydantic request and response shapes, kept apart from the ORM models), `core/` (settings,
-security, errors, rate limiting, dependency wiring in `deps.py`), `ml/` (FashionCLIP and the YOLO garment localizer behind interfaces; `ml/benchmark/` compares models offline), `ingestion/`
-(the dataset pipeline), `oauth/` (Google), `payments/` (the gateway interface: QPay and an offline demo one), `storage.py`
-(photos on disk, behind an interface), and `cli/` (command-line tools).
+Эдгээрийн хажууд:
 
-### Domains
+| Folder, файл | Юу хийдэг |
+| --- | --- |
+| `schemas/` | Pydantic-ийн хүсэлт, хариуны хэлбэр. ORM model-оос тусдаа |
+| `core/` | тохиргоо, аюулгүй байдал, алдаа, rate limit; dependency-г `deps.py` холбоно |
+| `ml/` | FashionCLIP ба YOLO-гоор хувцас олох хэсэг, interface-ийн ард. `ml/benchmark/` model-уудыг харьцуулна |
+| `ingestion/` | dataset ачаалах дамжлага |
+| `oauth/` | Google нэвтрэлт |
+| `payments/` | төлбөрийн gateway-ийн interface: QPay ба QPay-гүй турших offline хувилбар |
+| `storage.py` | зургийг диск дээр хадгална, interface-ийн ард |
+| `cli/` | command line хэрэгслүүд |
 
-`api/v1`, `services`, `repositories` and `schemas` are each split into the **same six folders**, so a feature is always in
-the same place in every layer:
+### Domain-ууд
 
-| Domain | What it covers | Examples |
+`api/v1`, `services`, `repositories`, `schemas` дөрөв **ижил зургаан folder-т** хуваагдсан. Тиймээс нэг боломжийн код
+давхарга бүрд ижил нэртэй газар байна.
+
+| Domain | Юуг хамаарах | Жишээ |
 | --- | --- | --- |
-| `catalog` | the products people browse and search | listing, filters, category tree, visual and text search, sizes, sitemap |
-| `accounts` | who people are | register, sign in, profile, addresses, Google sign-in |
-| `commerce` | buying | cart, wishlist, checkout, orders, payments, shipping, webhooks, fulfilment (ship, deliver, cancel, refund) |
-| `reviews` | what customers say | writing, editing and listing reviews, the product's rating |
-| `admin` | the back office | dashboard figures and CSV exports, customers, order and review moderation, the staff activity log (administrator); product management, stock, shipping and the warehouse board (warehouse worker) |
-| `system` | the service itself | health and readiness |
+| `catalog` | үзэж, хайдаг бараа | жагсаалт, шүүлтүүр, ангиллын мод, зураг ба үгээр хайх, хэмжээ, sitemap |
+| `accounts` | хэрэглэгч | бүртгэл, нэвтрэлт, «Миний мэдээлэл», хаяг, Google нэвтрэлт |
+| `commerce` | худалдан авалт | сагс, хадгалсан бараа, checkout, захиалга, төлбөр, хүргэлт, webhook, захиалгын явц (илгээх, хүргэх, цуцлах, буцаах) |
+| `reviews` | сэтгэгдэл | бичих, засах, жагсаах, барааны үнэлгээ |
+| `admin` | удирдлагын хэсэг | админ: самбарын тоо, CSV тайлан, хэрэглэгч, захиалга ба сэтгэгдэл хянах, ажилтны үйлдлийн журнал. Агуулахын ажилтан: бараа, үлдэгдэл, илгээх, агуулахын самбар |
+| `system` | үйлчилгээ өөрөө | health, readiness |
 
-Shared pieces that belong to no single domain stay at the top of their layer: `services/mappers.py` (ORM to schema),
-`services/cache.py`, `repositories/patterns.py`, `schemas/problem.py` (RFC 7807 errors).
+Аль нэг domain-д хамаарахгүй нийтлэг хэсэг тухайн давхаргынхаа үндсэн түвшинд байна: `services/mappers.py` (ORM-оос
+schema), `services/cache.py`, `repositories/patterns.py`, `schemas/problem.py` (RFC 7807 алдаа).
 
-Most folders also have a short `README.md` in Mongolian: what lives there and where new code goes
+Ихэнх folder-т тэнд юу байдаг, шинэ код хаана орохыг тайлбарласан богино `README.md` бий
 ([`apps/api/src/angel/README.md`](../apps/api/src/angel/README.md), [`apps/web/src/README.md`](../apps/web/src/README.md)).
 
-The tests mirror this: `tests/{accounts,admin,catalog,commerce,core,ingestion,ml,reviews}/`, with shared helpers in
-`tests/support/`.
+Тестүүд ижил бүтэцтэй: `tests/{accounts,admin,catalog,commerce,core,ingestion,ml,reviews,system}/`. Нийтлэг туслах код
+нь `tests/support/`-д.
 
-### Following one request: "ship an order"
+### Нэг хүсэлтийн зам: "захиалга илгээх"
 
-1. `api/v1/admin/orders.py`: `POST /api/v1/admin/orders/{number}/ship`. The admin package (`api/v1/admin/__init__.py`)
-   puts a rate limit, the staff check (administrator or warehouse worker) and `no-store` in front of every admin route; each endpoint then names the role it needs (`AdminDep`, `WarehouseDep`, `StaffDep`).
-2. `services/commerce/order_fulfillment.py`: locks the order, checks it is paid, records the shipment, writes an event, emails
-   the customer.
-3. `repositories/commerce/orders.py`: the queries (`get_for_update`, `add_event`).
-4. `models/order.py`: the `Order` and `OrderEvent` tables. `schemas/admin/orders.py`: the request and the response.
+1. `api/v1/admin/orders.py`: `POST /api/v1/admin/orders/{number}/ship`. Admin package (`api/v1/admin/__init__.py`) бүх
+   admin route-ийн өмнө rate limit, ажилтан эсэхийн шалгалт (админ эсвэл агуулахын ажилтан), `no-store` тавина. Дараа
+   нь endpoint бүр өөрт хэрэгтэй эрхийг заана (`AdminDep`, `WarehouseDep`, `StaffDep`).
+2. `services/commerce/order_fulfillment.py`: захиалгыг lock хийж, төлөгдсөн эсэхийг шалгаад, илгээлтийг бүртгэж, event
+   бичиж, худалдан авагчид имэйл илгээнэ.
+3. `repositories/commerce/orders.py`: query-үүд (`get_for_update`, `add_event`).
+4. `models/order.py`: `Order`, `OrderEvent` хүснэгт. `schemas/admin/orders.py`: хүсэлт, хариуны хэлбэр.
 
-## The frontend (`apps/web/src`)
+## Frontend (`apps/web/src`)
 
-* `app/`: only routing and page metadata. A page is a few lines that render something from `features/`.
-* `features/<name>/`: everything for one part of the product (`catalog`, `cart`, `checkout`, `orders`, `reviews`, `admin`,
-  `auth`, `account`, `wishlist`, `home`, `search`, `seo`, `health`): components, data hooks (TanStack Query), API calls and
-  their tests side by side.
-* `components/`: UI shared by several features. `ui/` is shadcn, `layout/` the header, footer, menus and search bar,
-  `product/` cards, prices and stars, `forms/` form fields.
-* `lib/api/`: a typed client generated from the backend's OpenAPI document (`make api-types`), so the two cannot drift apart
-  without the type checker noticing.
+* `app/`: зөвхөн чиглүүлэлт ба хуудасны metadata. Хуудас нь `features/`-ийн нэг компонентыг харуулах хэдхэн мөр.
+* `features/<нэр>/`: аппын нэг хэсгийн бүх код (`account`, `admin`, `auth`, `cart`, `catalog`, `checkout`,
+  `home`, `orders`, `reviews`, `search`, `seo`, `wishlist`): компонент, өгөгдөл авах hook (TanStack Query), API дуудлага,
+  тест нэг дор.
+* `components/`: хэд хэдэн feature ашигладаг UI. `ui/` нь shadcn; `layout/` нь header, footer, цэс, хайлтын талбар;
+  `product/` нь барааны карт, үнэ, од; `forms/` нь form-ын талбар; `motion/` нь хөдөлгөөн; `theme/` нь цайвар, харанхуй
+  горим; `admin/` нь удирдлагын хэсгийн дахин ашиглах UI.
+* `lib/api/`: backend-ийн OpenAPI баримтаас үүсгэсэн төрөлтэй client (`make api-types`). Тиймээс хоёр тал зөрвөл
+  typecheck алдаа өгнө.
 
-Server Components are the default; a file is a client component only when it needs state, effects or browser APIs.
+Компонент анхдагчаар Server Component байна. State, effect эсвэл browser API хэрэгтэй файл л client component болно.
 
-## Where do I add …?
+## Юуг хаана нэмэх вэ?
 
-| I want to … | Do this |
+| Хийх зүйл | Яаж |
 | --- | --- |
-| add an endpoint | a route in `api/v1/<domain>/`, the rule in `services/<domain>/`, the query in `repositories/<domain>/`, the shapes in `schemas/<domain>/`; a test in `tests/<domain>/`; then `make openapi api-types` |
-| add a table or column | the model in `models/`, then `cd apps/api && uv run alembic revision --autogenerate -m "…"`, read the file it wrote, `make migrate`; `alembic check` must then say "No new upgrade operations" |
-| add a setting | `core/config.py` (with its default) and `.env.example` |
-| add a page | `apps/web/src/app/<url>/page.tsx` rendering a component from `features/<feature>/` |
-| add a command | `angel/cli/` and a Makefile target |
-| change what an email says | the service that sends it (`services/commerce/order_fulfillment.py` for order emails), through the `Mailer` in `core/mail.py` (`SmtpMailer` in dev goes to Mailpit, http://localhost:8025) |
+| endpoint нэмэх | route-ийг `api/v1/<domain>/`, дүрмийг `services/<domain>/`, query-г `repositories/<domain>/`, хэлбэрийг `schemas/<domain>/`, тестийг `tests/<domain>/`-д бичээд `make openapi api-types` ажиллуулна |
+| хүснэгт эсвэл багана нэмэх | model-ийг `models/`-д бичээд `cd apps/api && uv run alembic revision --autogenerate -m "…"` ажиллуулна. Үүссэн файлыг уншаад `make migrate`. Дараа нь `uv run alembic check` нь "No new upgrade operations" гэж хариулах ёстой |
+| тохиргоо нэмэх | `core/config.py` (анхдагч утгатай нь) ба `.env.example` |
+| хуудас нэмэх | `apps/web/src/app/<url>/page.tsx` нь `features/<feature>/`-ийн компонентыг харуулна |
+| command нэмэх | `angel/cli/`-д бичээд `Makefile`-д target нэмнэ |
+| имэйлийн бичвэр өөрчлөх | тэр имэйлийг илгээдэг service (захиалгын имэйл: `services/commerce/order_fulfillment.py`). Илгээлт нь `core/mail.py`-ийн `Mailer`-ээр явна. Хөгжүүлэлтэд `SmtpMailer` имэйлийг Mailpit рүү илгээнэ (http://localhost:8025) |
 
-## Rules that keep it understandable
+## Кодыг ойлгомжтой байлгах дүрэм
 
-* Routes do not contain business logic; services do not write SQL; repositories do not know about HTTP.
-* Schemas are separate from ORM models; nothing returns an ORM object to the client.
-* Money is an integer in minor units (togrog x 100; the fields are still named `*_cents`). Times are UTC. Errors are RFC 7807 problems (`urn:angel:problem:*`).
-* Anything that changes state in several tables does it in one transaction, and anything that talks to an outside service
-  (payments) is written so that a failure leaves the data unchanged.
-* New code comes with tests; `make lint typecheck test` must pass before a commit.
+* Route-д бизнесийн дүрэм бичихгүй. Service SQL бичихгүй. Repository HTTP-ийн тухай мэдэхгүй.
+* Schema нь ORM model-оос тусдаа. ORM объектыг client руу шууд буцаахгүй.
+* Мөнгийг бүхэл тоогоор, бага нэгжээр хадгална (төгрөг x 100; талбарын нэр нь `*_cents`). Цаг UTC. Алдаа RFC 7807
+  хэлбэртэй (`urn:angel:problem:*`).
+* Хэд хэдэн хүснэгтийг өөрчилдөг үйлдлийг нэг transaction-д хийнэ. Гадны үйлчилгээтэй (төлбөр) харьцдаг кодыг алдаа
+  гарахад өгөгдөл өөрчлөгдөхгүй байхаар бичнэ.
+* Шинэ код тесттэй байна. Commit-ийн өмнө `make lint typecheck test` тэнцэх ёстой.

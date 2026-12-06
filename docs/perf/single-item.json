@@ -1,0 +1,466 @@
+{
+  "config": {
+    "images": 1200,
+    "catalogue_size": 41885,
+    "seed": 42,
+    "device": "mps",
+    "yolo": {
+      "confidence": 0.25,
+      "max_regions": 5,
+      "padding": 0.05
+    },
+    "note": "single-item studio photos from the catalogue, see the script docstring"
+  },
+  "detected_share": 0.9133333333333333,
+  "retrieval": {
+    "whole": {
+      "category": {
+        "5": {
+          "mAP": 0.853411111111111,
+          "mAP_retrieved_norm": 0.926292824074074,
+          "P": 0.8788333333333332,
+          "recall": 0.010465422474303751,
+          "hit_rate": 0.9766666666666667,
+          "nDCG": 0.8868607717219087,
+          "queries_scored": 1200,
+          "queries_skipped": 0
+        },
+        "10": {
+          "mAP": 0.827480291005291,
+          "mAP_retrieved_norm": 0.9116549932550182,
+          "P": 0.8635,
+          "recall": 0.018634382892542246,
+          "hit_rate": 0.9883333333333333,
+          "nDCG": 0.8741587466426055,
+          "queries_scored": 1200,
+          "queries_skipped": 0
+        },
+        "20": {
+          "mAP": 0.8009884781025647,
+          "mAP_retrieved_norm": 0.893527193774504,
+          "P": 0.8442083333333333,
+          "recall": 0.030672393849855227,
+          "hit_rate": 0.9941666666666666,
+          "nDCG": 0.8586264510820295,
+          "queries_scored": 1200,
+          "queries_skipped": 0
+        }
+      },
+      "colour": {
+        "5": {
+          "mAP": 0.3301147394213552,
+          "mAP_retrieved_norm": 0.5617602016775044,
+          "P": 0.41119592875318073,
+          "recall": 0.028588407335770595,
+          "hit_rate": 0.7955894826123834,
+          "nDCG": 0.4230452380158027,
+          "queries_scored": 1179,
+          "queries_skipped": 21
+        },
+        "10": {
+          "mAP": 0.2903305457200001,
+          "mAP_retrieved_norm": 0.5340395188719788,
+          "P": 0.3903307888040713,
+          "recall": 0.04972564395925892,
+          "hit_rate": 0.8753180661577609,
+          "nDCG": 0.40920162289717626,
+          "queries_scored": 1179,
+          "queries_skipped": 21
+        },
+        "20": {
+          "mAP": 0.2508931774149922,
+          "mAP_retrieved_norm": 0.49533466286176253,
+          "P": 0.3573367260390161,
+          "recall": 0.0770923784245858,
+          "hit_rate": 0.917726887192536,
+          "nDCG": 0.3884612153158496,
+          "queries_scored": 1179,
+          "queries_skipped": 21
+        }
+      },
+      "strict": {
+        "5": {
+          "mAP": 0.3042943262411348,
+          "mAP_retrieved_norm": 0.5370047281323878,
+          "P": 0.37991489361702124,
+          "recall": 0.0391496879313483,
+          "hit_rate": 0.7676595744680851,
+          "nDCG": 0.3951665453943147,
+          "queries_scored": 1175,
+          "queries_skipped": 25
+        },
+        "10": {
+          "mAP": 0.26483055635965974,
+          "mAP_retrieved_norm": 0.5097781100068081,
+          "P": 0.3555744680851064,
+          "recall": 0.06451213201723278,
+          "hit_rate": 0.8485106382978723,
+          "nDCG": 0.3801394249499231,
+          "queries_scored": 1175,
+          "queries_skipped": 25
+        },
+        "20": {
+          "mAP": 0.2286569608646789,
+          "mAP_retrieved_norm": 0.47009659597659925,
+          "P": 0.322468085106383,
+          "recall": 0.09851491533000636,
+          "hit_rate": 0.8978723404255319,
+          "nDCG": 0.36246875023454767,
+          "queries_scored": 1175,
+          "queries_skipped": 25
+        }
+      }
+    },
+    "yolo": {
+      "category": {
+        "5": {
+          "mAP": 0.8329,
+          "mAP_retrieved_norm": 0.907363425925926,
+          "P": 0.8596666666666666,
+          "recall": 0.008535535352054114,
+          "hit_rate": 0.9625,
+          "nDCG": 0.8663617046386622,
+          "queries_scored": 1200,
+          "queries_skipped": 0
+        },
+        "10": {
+          "mAP": 0.8118573743386244,
+          "mAP_retrieved_norm": 0.8936920141513396,
+          "P": 0.8493333333333334,
+          "recall": 0.015561079738536971,
+          "hit_rate": 0.975,
+          "nDCG": 0.8571623812066939,
+          "queries_scored": 1200,
+          "queries_skipped": 0
+        },
+        "20": {
+          "mAP": 0.7905419520072414,
+          "mAP_retrieved_norm": 0.8795321402795304,
+          "P": 0.834625,
+          "recall": 0.02779671019883237,
+          "hit_rate": 0.9841666666666666,
+          "nDCG": 0.8456372753089104,
+          "queries_scored": 1200,
+          "queries_skipped": 0
+        }
+      },
+      "colour": {
+        "5": {
+          "mAP": 0.3161233625482989,
+          "mAP_retrieved_norm": 0.5450228536424465,
+          "P": 0.4001696352841392,
+          "recall": 0.025392469396806602,
+          "hit_rate": 0.7837150127226463,
+          "nDCG": 0.4095947444526114,
+          "queries_scored": 1179,
+          "queries_skipped": 21
+        },
+        "10": {
+          "mAP": 0.2750373735081316,
+          "mAP_retrieved_norm": 0.5227876054530757,
+          "P": 0.3789652247667515,
+          "recall": 0.04280652259671241,
+          "hit_rate": 0.8727735368956743,
+          "nDCG": 0.3951841423089307,
+          "queries_scored": 1179,
+          "queries_skipped": 21
+        },
+        "20": {
+          "mAP": 0.2395919783066975,
+          "mAP_retrieved_norm": 0.48120183911118564,
+          "P": 0.35212044105173873,
+          "recall": 0.07046266492028208,
+          "hit_rate": 0.9050042408821035,
+          "nDCG": 0.3784041919908545,
+          "queries_scored": 1179,
+          "queries_skipped": 21
+        }
+      },
+      "strict": {
+        "5": {
+          "mAP": 0.2842598108747045,
+          "mAP_retrieved_norm": 0.5141678486997636,
+          "P": 0.3628936170212766,
+          "recall": 0.035201663087358843,
+          "hit_rate": 0.7531914893617021,
+          "nDCG": 0.3749832159175268,
+          "queries_scored": 1175,
+          "queries_skipped": 25
+        },
+        "10": {
+          "mAP": 0.2449108700138842,
+          "mAP_retrieved_norm": 0.4909808558884547,
+          "P": 0.34085106382978725,
+          "recall": 0.05653166156464642,
+          "hit_rate": 0.8425531914893617,
+          "nDCG": 0.36115668999491635,
+          "queries_scored": 1175,
+          "queries_skipped": 25
+        },
+        "20": {
+          "mAP": 0.2144104733926687,
+          "mAP_retrieved_norm": 0.45028198937566966,
+          "P": 0.3151063829787234,
+          "recall": 0.09117649681002861,
+          "hit_rate": 0.8868085106382979,
+          "nDCG": 0.34888401160428356,
+          "queries_scored": 1175,
+          "queries_skipped": 25
+        }
+      }
+    }
+  },
+  "yolo_minus_whole_ap10": {
+    "category": {
+      "mean": -0.015622916666666665,
+      "ci_low": -0.025282232969576716,
+      "ci_high": -0.006569150132275148,
+      "n": 1200
+    },
+    "colour": {
+      "mean": -0.015293172211868442,
+      "ci_low": -0.023763694234644188,
+      "ci_high": -0.006957755988629876,
+      "n": 1179
+    },
+    "strict": {
+      "mean": -0.019919686345775504,
+      "ci_low": -0.028400463612947152,
+      "ci_high": -0.012065942289445342,
+      "n": 1175
+    }
+  },
+  "category_map10_by_master_category": {
+    "Accessories": {
+      "images": 327,
+      "whole": 0.9034960681520313,
+      "yolo": 0.8907044560943644
+    },
+    "Apparel": {
+      "images": 626,
+      "whole": 0.8270785156448094,
+      "yolo": 0.8051101729296618
+    },
+    "Footwear": {
+      "images": 247,
+      "whole": 0.7278622839149155,
+      "yolo": 0.7245729708887603
+    }
+  },
+  "top_label_by_article_type": {
+    "Casual Shoes": {
+      "images": 78,
+      "right_label": 0.0,
+      "most_common": {
+        "shorts": 64,
+        "sweater": 5,
+        "top, t-shirt, sweatshirt": 4,
+        "(none)": 3
+      }
+    },
+    "Sports Shoes": {
+      "images": 58,
+      "right_label": 0.0,
+      "most_common": {
+        "shorts": 40,
+        "sweater": 6,
+        "(none)": 6,
+        "top, t-shirt, sweatshirt": 4
+      }
+    },
+    "Formal Shoes": {
+      "images": 22,
+      "right_label": 0.0,
+      "most_common": {
+        "shorts": 15,
+        "pants": 2,
+        "(none)": 2,
+        "sweater": 1
+      }
+    },
+    "Heels": {
+      "images": 31,
+      "right_label": 0.0,
+      "most_common": {
+        "(none)": 10,
+        "top, t-shirt, sweatshirt": 9,
+        "pants": 6,
+        "sweater": 3
+      }
+    },
+    "Flats": {
+      "images": 14,
+      "right_label": 0.0,
+      "most_common": {
+        "top, t-shirt, sweatshirt": 4,
+        "(none)": 4,
+        "shorts": 3,
+        "pants": 2
+      }
+    },
+    "Watches": {
+      "images": 71,
+      "right_label": 0.0,
+      "most_common": {
+        "top, t-shirt, sweatshirt": 31,
+        "skirt": 22,
+        "(none)": 10,
+        "shorts": 6
+      }
+    },
+    "Handbags": {
+      "images": 57,
+      "right_label": 0.05263157894736842,
+      "most_common": {
+        "vest": 28,
+        "top, t-shirt, sweatshirt": 16,
+        "bag, wallet": 3,
+        "(none)": 3
+      }
+    },
+    "Backpacks": {
+      "images": 16,
+      "right_label": 0.0,
+      "most_common": {
+        "vest": 8,
+        "top, t-shirt, sweatshirt": 4,
+        "jacket": 3,
+        "sweater": 1
+      }
+    },
+    "Tshirts": {
+      "images": 206,
+      "right_label": 0.9902912621359223,
+      "most_common": {
+        "top, t-shirt, sweatshirt": 204,
+        "pants": 1,
+        "dress": 1
+      }
+    },
+    "Shirts": {
+      "images": 84,
+      "right_label": 0.5357142857142857,
+      "most_common": {
+        "top, t-shirt, sweatshirt": 45,
+        "jacket": 35,
+        "vest": 3,
+        "dress": 1
+      }
+    },
+    "Jeans": {
+      "images": 20,
+      "right_label": 0.9,
+      "most_common": {
+        "pants": 18,
+        "shorts": 2
+      }
+    }
+  },
+  "framing": {
+    "Casual Shoes": {
+      "images": 40,
+      "canvas_x1": {
+        "right_label": 0.0,
+        "most_common": {
+          "shorts": 29,
+          "(none)": 6,
+          "sweater": 4
+        }
+      },
+      "canvas_x2": {
+        "right_label": 0.3,
+        "most_common": {
+          "(none)": 15,
+          "shoe": 12,
+          "shorts": 6
+        }
+      },
+      "canvas_x3": {
+        "right_label": 0.725,
+        "most_common": {
+          "shoe": 29,
+          "(none)": 8,
+          "hat": 2
+        }
+      }
+    },
+    "Watches": {
+      "images": 40,
+      "canvas_x1": {
+        "right_label": 0.0,
+        "most_common": {
+          "top, t-shirt, sweatshirt": 17,
+          "skirt": 11,
+          "shorts": 9
+        }
+      },
+      "canvas_x2": {
+        "right_label": 0.0,
+        "most_common": {
+          "top, t-shirt, sweatshirt": 13,
+          "shorts": 13,
+          "(none)": 10
+        }
+      },
+      "canvas_x3": {
+        "right_label": 0.0,
+        "most_common": {
+          "(none)": 22,
+          "top, t-shirt, sweatshirt": 13,
+          "shorts": 2
+        }
+      }
+    },
+    "Handbags": {
+      "images": 40,
+      "canvas_x1": {
+        "right_label": 0.05,
+        "most_common": {
+          "vest": 14,
+          "(none)": 9,
+          "top, t-shirt, sweatshirt": 8
+        }
+      },
+      "canvas_x2": {
+        "right_label": 0.425,
+        "most_common": {
+          "bag, wallet": 17,
+          "(none)": 7,
+          "vest": 6
+        }
+      },
+      "canvas_x3": {
+        "right_label": 0.75,
+        "most_common": {
+          "bag, wallet": 30,
+          "(none)": 8,
+          "shorts": 1
+        }
+      }
+    },
+    "Tshirts": {
+      "images": 40,
+      "canvas_x1": {
+        "right_label": 0.975,
+        "most_common": {
+          "top, t-shirt, sweatshirt": 39,
+          "coat": 1
+        }
+      },
+      "canvas_x2": {
+        "right_label": 0.975,
+        "most_common": {
+          "top, t-shirt, sweatshirt": 39,
+          "pants": 1
+        }
+      },
+      "canvas_x3": {
+        "right_label": 0.975,
+        "most_common": {
+          "top, t-shirt, sweatshirt": 39,
+          "pants": 1
+        }
+      }
+    }
+  }
+}

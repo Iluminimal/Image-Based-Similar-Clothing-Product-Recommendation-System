@@ -1,113 +1,123 @@
-# Development guide
+# Хөгжүүлэлтийн заавар
 
-Everything beyond the quick start in the [README](../README.en.md): all commands, configuration, API
-conventions, troubleshooting and CI.
+[README](../README.md)-ийн эхний алхмуудаас цааш хэрэгтэй зүйлс: бүх тушаал, тохиргоо, API-ийн дүрэм, асуудал шийдэх,
+CI.
 
-The API and web app run natively (not in Docker) so PyTorch can use Apple MPS on a Mac; on Windows and Linux the
-locked PyTorch build runs on the CPU. Docker is used only for the data services. Setup for each operating system, and
-the PowerShell commands to use without `make`, are in the [README](../README.en.md#1-install-the-tools).
+API ба вэб Docker дотор биш, компьютер дээр шууд ажиллана. Ингэснээр Mac дээр PyTorch Apple GPU (MPS) ашиглаж чадна.
+Windows, Linux дээр суудаг PyTorch хувилбар CPU дээр ажиллана. Docker-ийг зөвхөн өгөгдлийн үйлчилгээнд (Postgres,
+Redis, Mailpit) ашиглана. Систем бүрийн суулгах заавар ба `make`-гүй PowerShell тушаалууд
+[README](../README.md#1-хэрэгтэй-программуудыг-суулгах)-д бий.
 
-## Commands
+## Тушаалууд
 
-Run `make help` for the full list.
+Бүтэн жагсаалт: `make help`.
 
-| Command | What it does |
+| Тушаал | Юу хийдэг |
 | --- | --- |
-| `make infra` / `make infra-down` / `make infra-reset` | Start / stop / stop and **delete data** |
-| `make migrate` | Apply Alembic migrations |
-| `make ingest` | Ingest the dataset (`ARGS="--limit 500"`, see `docs/ml-pipeline.md`) |
-| `make api` / `make web` | Run the dev servers |
-| `make lint` | Ruff (check + format check) and ESLint |
-| `make typecheck` | mypy (strict) and `tsc` |
-| `make test` | API tests (pytest) and web tests (Vitest) |
-| `make test-ml` | Tests that load the real FashionCLIP and YOLO models (downloads ~800 MB once) |
-| `make format` | Auto-format and auto-fix the API |
-| `make create-admin EMAIL=...` | Create or promote an administrator (`docs/admin.md`) |
-| `make create-warehouse EMAIL=...` | Create or promote a warehouse worker, who adds and withdraws products, sets stock and ships orders (`docs/admin.md`) |
-| `make seed-demo` / `make seed-demo-clean` | Add / remove demo customers (`demo-*@example.com`, password `DemoPass12345`), orders in every state and reviews, so the admin dashboard has something to show (development only; `docs/admin.md`) |
-| `make web-prod` | Build and serve the web app as in production on :3000 (what e2e and Lighthouse measure) |
-| `make e2e` / `make e2e-clean` | Playwright end-to-end tests against the running stack / remove what they created (`docs/e2e.md`) |
-| `make clean-test-data KEEP=you@example.com` | Delete **all** test data (e2e, demo, test accounts, every order/review/cart, hand-added products and their pictures) from the development database, keeping that account and the dataset catalogue; a dry run until `ARGS=--yes`; refuses `APP_ENV=prod` (`scripts/clean_test_data.py`) |
-| `make outbox` / `make outbox-retry` | How many notification emails are waiting, sent or failed (addresses masked, no text) / queue the failed ones again |
-| `make deploy-check` / `make backup DIR=...` | Check `.env.prod` and the production compose file before deploying / back up the production database and pictures (`docs/deploy.md`) |
-| `make seed-e2e` | Synthetic 60-product catalogue for CI (`EMBEDDER=fake`, `LOCALIZER=fake`) |
-| `make benchmark` | Compare embedding models offline (FashionCLIP, Marqo-FashionSigLIP, ResNet-50), `docs/ml-comparison.md` |
-| `make evaluate-detection` | Measure what the YOLO detector adds on multi-garment photos, `docs/ml-comparison.md` |
-| `make lighthouse` | Lighthouse on the production build; fails below 90 on home, listing and product |
-| `make openapi` | Export the OpenAPI schema to `docs/openapi.json` |
+| `make infra` / `make infra-down` / `make infra-reset` | асаах / зогсоох / зогсоогоод **өгөгдлийг устгах** |
+| `make migrate` | Alembic migration ажиллуулна |
+| `make ingest` | dataset ачаална (`ARGS="--limit 500"`, [`ml-pipeline.md`](ml-pipeline.md)) |
+| `make api` / `make web` | хөгжүүлэлтийн server асаана |
+| `make lint` | Ruff (шалгалт ба форматын шалгалт), ESLint |
+| `make typecheck` | mypy (strict), `tsc` |
+| `make test` | API-ийн тест (pytest), вэбийн тест (Vitest) |
+| `make test-ml` | жинхэнэ FashionCLIP, YOLO model ачаалдаг тест (анх удаа ~800 MB татна) |
+| `make format` | API-ийн кодыг автоматаар форматлаж, засна |
+| `make create-admin EMAIL=...` | админ үүсгэнэ эсвэл хэрэглэгчийг админ болгоно ([`admin.md`](admin.md)) |
+| `make create-warehouse EMAIL=...` | агуулахын ажилтан үүсгэнэ эсвэл хэрэглэгчийг ажилтан болгоно. Ажилтан бараа нэмж, хасаж, үлдэгдэл тохируулж, захиалга илгээнэ ([`admin.md`](admin.md)) |
+| `make seed-demo` / `make seed-demo-clean` | demo өгөгдөл нэмнэ / устгана: хэрэглэгчид (`demo-*@example.com`, нууц үг `DemoPass12345`), бүх төлөвийн захиалга, сэтгэгдэл. Админы самбарт харуулах зүйлтэй болно (зөвхөн хөгжүүлэлтэд) |
+| `make web-prod` | вэбийг production хэлбэрээр build хийж :3000 дээр асаана (e2e, Lighthouse үүнийг хэмждэг) |
+| `make e2e` / `make e2e-clean` | ажиллаж буй stack дээр Playwright end-to-end тест / тестийн үлдээсэн өгөгдлийг устгана ([`e2e.md`](e2e.md)) |
+| `make clean-test-data KEEP=you@example.com` | хөгжүүлэлтийн өгөгдлийн сангаас **бүх** туршилтын өгөгдлийг устгана: e2e, demo, туршилтын account, бүх захиалга, сэтгэгдэл, сагс, гараар нэмсэн бараа ба зураг. Заасан account болон dataset-ийн бараа үлдэнэ. `ARGS=--yes` нэмэх хүртэл юу ч устгахгүй, зөвхөн тоолно. `APP_ENV=prod` үед ажиллахгүй (`scripts/clean_test_data.py`) |
+| `make outbox` / `make outbox-retry` | мэдэгдлийн хэдэн имэйл хүлээж байгаа, илгээгдсэн, амжилтгүй болсныг харуулна (хаяг нуугдсан, бичвэргүй) / амжилтгүй болсныг дахин дараалалд оруулна |
+| `make reset-2fa EMAIL=...` | утсаа алдсан ажилтны хоёр шатлалт нэвтрэлтийг арилгана |
+| `make deploy-check` / `make backup DIR=...` | deploy хийхийн өмнө `.env.prod`, production compose-ийг шалгана / production-ий өгөгдлийн сан, зургийн backup хийнэ ([`deploy.md`](deploy.md)) |
+| `make seed-e2e` | CI-д зориулсан 60 хиймэл бараа (`EMBEDDER=fake`, `LOCALIZER=fake`) |
+| `make benchmark` | embedding model-уудыг харьцуулна: FashionCLIP, Marqo-FashionSigLIP, ResNet-50 ([`ml-comparison.md`](ml-comparison.md)) |
+| `make evaluate-detection` | олон хувцастай зураг дээр YOLO хайлтыг хэр сайжруулдгийг хэмжинэ ([`ml-comparison.md`](ml-comparison.md)) |
+| `make qpay-check` | QPay-ийн credential, холболтыг жинхэнэ сүлжээгээр шалгана |
+| `make lighthouse` | production build дээр Lighthouse. Нүүр, жагсаалт, барааны хуудасны аль нэг 90-ээс доош бол унана |
+| `make openapi` / `make api-types` | OpenAPI schema-г `docs/openapi.json`-д бичнэ / түүнээс вэбийн TypeScript төрлийг үүсгэнэ |
 
-Development staff accounts are not seeded: create them with `ADMIN_PASSWORD=<10+ chars> make create-admin EMAIL=...` and `ADMIN_PASSWORD=<10+ chars> make create-warehouse EMAIL=...` (the e2e suite uses `admin@example.com` / `warehouse@example.com`, see `docs/e2e.md`). Customers register themselves on `/login` ("Create account"); the code arrives in Mailpit.
+Ажилтны account урьдчилан үүсдэггүй. `make create-admin EMAIL=...`, `make create-warehouse EMAIL=...`-ээр үүсгэнэ.
+Скриптээс үүсгэх бол нууц үгийг `ADMIN_PASSWORD=<10-аас доошгүй тэмдэгт>` хувьсагчаар өгнө. E2e тест
+`admin@example.com`, `warehouse@example.com` ашигладаг ([`e2e.md`](e2e.md)). Хэрэглэгч `/login` дээр өөрөө
+бүртгүүлнэ, кодыг Mailpit-ээс харна.
 
-Tests that write catalogue data use a throwaway `angel_test` database (created and dropped by
-the test run), so `make test` never touches the ingested catalogue. API integration tests run against the real dev Postgres and Redis, so run `make infra` and
-`make migrate` first. They fail with a clear message, rather than skipping, if the services are
-unreachable.
+Бараа бичдэг тестүүд түр `angel_test` өгөгдлийн сан ашигладаг: тест эхлэхэд үүсгэж, дуусахад устгана. Тиймээс
+`make test` ачаалсан бараанд хүрэхгүй. Харин API-ийн integration тест хөгжүүлэлтийн Postgres, Redis дээр ажиллана.
+Тиймээс эхлээд `make infra`, `make migrate` хийнэ. Үйлчилгээ асаагүй бол тест алгасахгүй, шалтгааныг хэлээд унана.
 
-## Configuration
+## Тохиргоо
 
-All settings come from environment variables, and `.env.example` lists them with a comment each. `make infra` copies
-it to `.env` (git-ignored) on first run. It differs from the code's defaults where local development needs it:
-`PAYMENTS_MODE=offline`, and email goes over SMTP to Mailpit.
+Бүх тохиргоо орчны хувьсагчаас ирнэ. `.env.example`-д тус бүрийг тайлбартай нь жагсаасан. `make infra` эхний удаа
+үүнийг `.env` болгож хуулна (`.env` git-д ордоггүй). Хөгжүүлэлтэд хэрэгтэй хэдэн газар `.env.example` кодын анхдагч
+утгаас ялгаатай: `PAYMENTS_MODE=offline`, имэйл SMTP-ээр Mailpit рүү явна.
 
-The API reads `.env` from the repository root. **The web app does not**: it reads `apps/web/.env.local` (see
-`apps/web/.env.example`), and needs no file at all for local development.
+API repo-гийн үндсэн folder дахь `.env`-ийг уншина. **Вэб апп уншдаггүй.** Вэб `apps/web/.env.local`-ийг уншина
+(`apps/web/.env.example`). Хөгжүүлэлтэд энэ файл огт хэрэггүй.
 
-| Variable | Default | |
+| Хувьсагч | Кодын анхдагч утга | Тайлбар |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql+asyncpg://angel:angel@localhost:5433/angel` | |
 | `REDIS_URL` | `redis://localhost:6379/0` | |
-| `CORS_ORIGINS` | `http://localhost:3000` | comma-separated |
-| `LOG_LEVEL` / `LOG_JSON` | `INFO` / `true` | set `LOG_JSON=false` for readable console logs |
-| `DATASET_DIR` | unset | folder with the Kaggle `styles.csv` and `images/` (ingestion only) |
-| `MEDIA_DIR` / `MEDIA_URL_PATH` | `../../data/media` / `/media` | thumbnails written by ingestion, served by the API |
-| `EMBEDDER` | `fashion-clip` | `fake` is a deterministic stand-in for CI end-to-end tests; refused when `APP_ENV=prod` |
-| `LOCALIZER` / `LOCALIZER_DEVICE` | `yolo` / `auto` | `yolo` finds each garment in a photo (downloads ~200 MB of weights on first start); `whole` skips detection; `fake` is the CI stand-in, refused when `APP_ENV=prod` |
-| `YOLO_CONFIDENCE` / `YOLO_MAX_REGIONS` / `YOLO_MIN_AREA` / `YOLO_PADDING` | `0.25` / `5` / `0.01` / `0.05` | detector threshold, regions per photo, smallest box (share of the photo) and box padding |
-| `EMBEDDING_DEVICE` / `EMBEDDING_FP16` / `EMBEDDING_RESIZE_MODE` | `auto` / `false` / `pad` | see `docs/ml-pipeline.md` before changing |
-| `RATE_LIMIT_DETECT` | `300/60` | camera live-preview frames (`/search/detect`), a bucket of their own so they never use up `RATE_LIMIT_IMAGE` |
-| `STAFF_REFRESH_TTL_HOURS` | `12` | an administrator's or warehouse worker's login ends after this many idle hours (customers: `REFRESH_TOKEN_TTL_DAYS`) |
-| `CSP_MODE` (web) | `enforce` in production, `report-only` in development | `enforce` blocks what the Content-Security-Policy forbids, `report-only` only reports it to `/api/v1/security/csp-report`; set `report-only` to back out quickly |
-| `RATE_LIMIT_LOGIN_EMAIL_DAILY`, `RATE_LIMIT_CSP_REPORT` | `20/86400`, `30/60` | failed sign-ins per email per day, and CSP reports per address |
-| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_*` | on | per client address; the e2e tests need `RATE_LIMIT_ENABLED=false` (`RATE_LIMIT_ADMIN` limits the admin area) |
-| `LOW_STOCK_THRESHOLD` | `5` | products at or below this many units count as low on stock in the admin dashboard and inventory |
-| `SHIP_SLA_HOURS` | `24` | a paid order not shipped after this many hours is "overdue" on the warehouse board and the dashboard |
-| `OUTBOX_POLL_SECONDS` / `HOUSEKEEPING_INTERVAL_SECONDS` | `5` / `3600` | how often the API sends queued notification emails (`make outbox`) and deletes expired data |
-| `OTP_RETENTION_HOURS`, `REFRESH_TOKEN_RETENTION_DAYS`, `SECURITY_EVENT_RETENTION_DAYS`, `EMAIL_SENT_RETENTION_DAYS`, `EMAIL_FAILED_RETENTION_DAYS` | `24`, `30`, `180`, `7`, `30` | how long expired personal data is kept (`docs/accounts.md`) |
-| `RETURN_WINDOW_DAYS` / `RATE_LIMIT_ORDER_REQUEST` | `14` / `10/3600` | days after delivery in which a return can be asked for (a shop policy: check it against consumer law before launch), and cancellation or return requests per client address |
-| `PAYMENTS_MODE` | `qpay` | `offline` is the in-process test gateway (refused in prod); `make qpay-check` verifies the `QPAY_*` credentials first |
-| `CURRENCY` / `SHIPPING_*` / `FREE_SHIPPING_THRESHOLD_CENTS` / `PICKUP_ADDRESS` | `MNT` / see `.env.example` | the shop currency and delivery prices, all in minor units (togrog x 100) |
-| `DEFAULT_PHONE_REGION` | `MN` | numbers typed without a country code are read in this region |
-| `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_SITE_URL` | `http://localhost:8000` / `http://localhost:3000` | web, validated at startup (`apps/web/.env.example`); the site URL feeds canonical links and the sitemap |
+| `CORS_ORIGINS` | `http://localhost:3000` | таслалаар тусгаарлана |
+| `LOG_LEVEL` / `LOG_JSON` | `INFO` / `true` | console дээр уншихад амар болгох бол `LOG_JSON=false` |
+| `DATASET_DIR` | заагаагүй | Kaggle-ийн `styles.csv`, `images/` бүхий folder (зөвхөн ingestion-д) |
+| `MEDIA_DIR` / `MEDIA_URL_PATH` | `../../data/media` / `/media` | ingestion-ий бичсэн жижиг зургийг API эндээс өгнө |
+| `EMBEDDER` | `fashion-clip` | `fake` нь CI-ийн end-to-end тестэд зориулсан хиймэл хувилбар. `APP_ENV=prod` үед хориотой |
+| `LOCALIZER` / `LOCALIZER_DEVICE` | `yolo` / `auto` | `yolo` зураг дээрх хувцас бүрийг олно (анх асахад ~200 MB татна). `whole` бүтэн зургаар хайна. `fake` нь CI-д, `APP_ENV=prod` үед хориотой |
+| `YOLO_CONFIDENCE` / `YOLO_MAX_REGIONS` / `YOLO_MIN_AREA` / `YOLO_PADDING` | `0.25` / `5` / `0.01` / `0.05` | итгэлийн босго, нэг зургаас авах хэсгийн тоо, хамгийн жижиг хайрцаг (зургийн хувиар), хайрцгийг томруулах хувь |
+| `EMBEDDING_DEVICE` / `EMBEDDING_FP16` / `EMBEDDING_RESIZE_MODE` | `auto` / `false` / `pad` | өөрчлөхийн өмнө [`ml-pipeline.md`](ml-pipeline.md)-ийг уншина |
+| `RATE_LIMIT_DETECT` | `300/60` | камерын шууд харагдацын кадр (`/search/detect`). Тусдаа тоолдог тул `RATE_LIMIT_IMAGE`-ийг дуусгахгүй |
+| `STAFF_REFRESH_TTL_HOURS` | `12` | админ, агуулахын ажилтан ийм олон цаг идэвхгүй байвал нэвтрэлт дуусна (хэрэглэгч: `REFRESH_TOKEN_TTL_DAYS`) |
+| `CSP_MODE` (вэб) | production-д `enforce`, хөгжүүлэлтэд `report-only` | `enforce` нь Content-Security-Policy зөрчсөнийг хориглоно. `report-only` нь зөвхөн `/api/v1/security/csp-report` руу мэдээлнэ. Асуудал гарвал `report-only` болгож түр буцна |
+| `RATE_LIMIT_LOGIN_EMAIL_DAILY`, `RATE_LIMIT_CSP_REPORT` | `20/86400`, `30/60` | нэг имэйлийн өдрийн амжилтгүй нэвтрэлт; нэг хаягаас ирэх CSP мэдээлэл |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_*` | асаалттай | хэрэглэгчийн хаяг тус бүрээр. E2e тестэд `RATE_LIMIT_ENABLED=false` хэрэгтэй. `RATE_LIMIT_ADMIN` удирдлагын хэсгийг хязгаарлана |
+| `LOW_STOCK_THRESHOLD` | `5` | үлдэгдэл энэ тоо ба түүнээс бага барааг самбар, агуулахад "үлдэгдэл бага" гэж тооцно |
+| `SHIP_SLA_HOURS` | `24` | төлөгдсөнөөс хойш энэ олон цагт илгээгээгүй захиалга самбар дээр "хугацаа хэтэрсэн" болно |
+| `OUTBOX_POLL_SECONDS` / `HOUSEKEEPING_INTERVAL_SECONDS` | `5` / `3600` | API дараалалд буй мэдэгдлийн имэйлийг (`make outbox`) илгээх, хугацаа дууссан өгөгдлийг устгах давтамж |
+| `OTP_RETENTION_HOURS`, `REFRESH_TOKEN_RETENTION_DAYS`, `SECURITY_EVENT_RETENTION_DAYS`, `EMAIL_SENT_RETENTION_DAYS`, `EMAIL_FAILED_RETENTION_DAYS` | `24`, `30`, `180`, `7`, `30` | хугацаа дууссан хувийн өгөгдлийг хэр удаан хадгалах ([`accounts.md`](accounts.md)) |
+| `RETURN_WINDOW_DAYS` / `RATE_LIMIT_ORDER_REQUEST` | `14` / `10/3600` | хүргэснээс хойш буцаах хүсэлт гаргаж болох хоног (дэлгүүрийн бодлого: нээхийн өмнө хэрэглэгчийн эрхийн хуультай тулгана); цуцлах, буцаах хүсэлтийн хязгаар |
+| `PAYMENTS_MODE` | `qpay` | `offline` нь апп дотор ажиллах туршилтын gateway (prod-д хориотой). `make qpay-check` эхлээд `QPAY_*` утгыг шалгана |
+| `CURRENCY` / `SHIPPING_*` / `FREE_SHIPPING_THRESHOLD_CENTS` / `PICKUP_ADDRESS` | `MNT` / `.env.example`-ийг үзнэ | дэлгүүрийн валют ба хүргэлтийн үнэ, бүгд бага нэгжээр (төгрөг x 100) |
+| `DEFAULT_PHONE_REGION` | `MN` | улсын кодгүй бичсэн дугаарыг энэ улсынх гэж уншина |
+| `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_SITE_URL` | `http://localhost:8000` / `http://localhost:3000` | вэб асахдаа шалгана (`apps/web/.env.example`). Сайтын хаягийг canonical холбоос, sitemap-д ашиглана |
 
-Never commit real secrets; `.env*` files other than `*.example` are git-ignored.
+Жинхэнэ нууц утгыг хэзээ ч commit хийхгүй. `*.example`-ээс бусад `.env*` файл git-д ордоггүй.
 
-## API conventions
+## API-ийн дүрэм
 
-- Versioned under `/api/v1`; `/healthz` and `/readyz` are unversioned because orchestrators probe them.
-- Errors are [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) `application/problem+json`,
-  always with a `request_id`. Unexpected errors never leak internals.
-- Every response carries `X-Request-ID` (a valid inbound one is reused). Logs are JSON, one
-  access line per request, with the request ID attached to every line.
-- Layering: `api/routes` -> `services` -> `repositories` -> `models`; Pydantic `schemas` are separate
-  from ORM models; ML sits behind the `ml/` interface.
+- Хувилбар `/api/v1` дор. `/healthz`, `/readyz` хоёрыг orchestrator шалгадаг тул хувилбаргүй.
+- Алдаа [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807)-ийн `application/problem+json` хэлбэртэй, үргэлж
+  `request_id`-тай. Санаандгүй алдаа дотоод мэдээллийг гаргахгүй.
+- Хариу бүр `X-Request-ID` header-тэй (хүсэлтэд зөв утга ирвэл түүнийг дахин ашиглана). Log нь JSON. Хүсэлт бүрт нэг
+  мөр бичигдэж, мөр бүрд request ID орно.
+- Давхарга: `api/` -> `services` -> `repositories` -> `models`. Pydantic `schemas` ORM model-оос тусдаа. ML нь `ml/`
+  interface-ийн ард ([`architecture.md`](architecture.md)).
 
-## Troubleshooting
+## Асуудал шийдэх
 
-- **Port 5432 is taken** by a locally installed Postgres: that's why compose publishes Postgres on
-  **5433**. Change `POSTGRES_PORT` (and `DATABASE_URL`) in `.env` if 5433 is also taken.
-- **`/readyz` returns 503**: the body lists which check failed. Usually `make infra` isn't running.
-- **Start over with an empty database**: `make infra-reset && make infra && make migrate`.
+- **5432 порт эзлэгдсэн** (компьютерт суусан Postgres): тийм учраас compose Postgres-ийг **5433** дээр нээдэг. 5433 ч
+  эзлэгдсэн бол `.env`-д `POSTGRES_PORT` (мөн `DATABASE_URL`)-ыг солино.
+- **`/readyz` 503 буцаана:** хариунаас аль шалгалт унасныг харна. Ихэвчлэн `make infra` ажиллаагүй байдаг.
+- **Хоосон өгөгдлийн сангаас дахин эхлэх:** `make infra-reset && make infra && make migrate`.
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and on pull requests:
-API (and scripts) lint, format check, mypy, migration apply/rollback/re-apply, `alembic check` and pytest (without the model-loading tests) against
-real Postgres+pgvector and Redis service containers; web lint, typecheck, Vitest and a production
-build; an end-to-end job (Playwright against a seeded catalogue, the fake embedder and the production web build; the
-report is kept when it fails); validation of the compose files with a build of the production images; and, on Windows
-and macOS, install, lint, type checks, the tests that need no database or Redis, an API start and the web tests and
-build. Pushing a `ci/...` branch runs the same workflow before anything reaches `main`.
+GitHub Actions (`.github/workflows/ci.yml`) `main` ба `ci/...` branch-д push хийх бүрд, мөн pull request бүрд
+ажиллана:
 
-## License
+- **API:** API ба скриптийн lint, форматын шалгалт, mypy, migration-ийг ажиллуулж, буцааж, дахин ажиллуулах,
+  `alembic check`, pytest (model ачаалдаг тестээс бусад). Жинхэнэ Postgres + pgvector, Redis ашиглана.
+- **Вэб:** lint, typecheck, Vitest, production build.
+- **End-to-end:** хиймэл барaa, хиймэл embedder, production-ий вэб дээр Playwright. Унавал тайланг нь хадгална.
+- **Infra:** compose файлуудыг шалгаж, production image-үүдийг build хийнэ.
+- **Windows, macOS:** суулгалт, lint, typecheck, өгөгдлийн сан ба Redis шаарддаггүй тестүүд, API асаах, вэбийн тест,
+  build.
+
+Өөрчлөлтийг `main`-д оруулахаас өмнө шалгах бол `ci/...` нэртэй branch руу push хийнэ.
+
+## Лиценз
 
 [MIT](../LICENSE)

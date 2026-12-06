@@ -1,57 +1,69 @@
-# Deploying Angel
+# Серверт байршуулах
 
-One server (a VPS, any provider) running Docker Compose: **Caddy** (automatic HTTPS) -> **web** (Next.js) -> **api** (FastAPI)
--> **Postgres + pgvector**, **Redis**. Only Caddy listens on the internet (80/443); everything else is on the compose network.
-The images build for `linux/amd64` and `linux/arm64`. Files: `infra/docker-compose.prod.yml`, `infra/Caddyfile`,
-`apps/api/Dockerfile`, `apps/web/Dockerfile`, `.env.prod.example`. (`infra/docker-compose.dev.yml` is for development only.)
+Нэг сервер (аль ч үйлчилгээний VPS) дээр Docker Compose ажиллуулна: **Caddy** (HTTPS-ийг автоматаар) -> **web**
+(Next.js) -> **api** (FastAPI) -> **Postgres + pgvector**, **Redis**. Интернетээс зөвхөн Caddy (80/443 порт) хүсэлт
+хүлээж авна. Бусад нь compose-ийн дотоод сүлжээнд байна. Image-үүд `linux/amd64`, `linux/arm64` дээр build хийгдэнэ.
+Холбогдох файлууд: `infra/docker-compose.prod.yml`, `infra/Caddyfile`, `apps/api/Dockerfile`, `apps/web/Dockerfile`,
+`.env.prod.example`. (`infra/docker-compose.dev.yml` зөвхөн хөгжүүлэлтэд.)
 
-## Before you start
+## Эхлэхийн өмнө
 
-Read [`production-checklist.md`](production-checklist.md) first: it lists open problems to fix before launch, and what only
-you can provide (accounts, legal text, your own products).
+Эхлээд [`production-checklist.md`](production-checklist.md)-ийг уншина. Тэнд нээхийн өмнө засах ёстой зүйлс, зөвхөн
+таны өгч чадах зүйлс (account, хуулийн бичвэр, өөрийн бараа) жагсаасан.
 
-* A server with Docker and the Compose plugin, **4 GB RAM or more** (the model needs about 2 GB; add swap on a 4 GB machine) and
-  **~15 GB disk** (images, the catalogue's thumbnails are 1.3 GB, the model cache ~1 GB).
-* A domain whose A/AAAA record points at the server, ports 80 and 443 open (Caddy gets and renews the certificate itself).
-* Accounts you need to fill in `.env.prod`: **QPay** merchant (`QPAY_*`; the sandbox is refused in production), **Twilio** (SMS codes),
-  an **SMTP** provider (order and code emails), a **Google OAuth client** (redirect URI `https://<domain>/api/v1/auth/google/callback`).
-  The API refuses to start with `APP_ENV=prod` if any of the development stand-ins (`PAYMENTS_MODE=offline`, `OAUTH_MODE=fake`,
-  `SMS_MODE=console`, `MAIL_MODE=console`, `EMBEDDER=fake`, `LOCALIZER=fake`, `OTP_DEV_CODE`) is set (`core/config.py`).
-* The code on the server (`git clone`). **Everything the build needs must be committed**, including `apps/web/messages/` (the translations).
+* Docker ба Compose plugin-тэй, **4 GB-аас багагүй санах ойтой** сервер (model ~2 GB авна; 4 GB-тай машин дээр swap
+  нэмнэ), **~15 GB диск** (image-үүд, каталогийн жижиг зураг 1.3 GB, model-ийн cache ~1 GB).
+* A/AAAA бичлэг нь тэр серверийг заасан домэйн, нээлттэй 80 ба 443 порт (сертификатыг Caddy өөрөө авч, шинэчилнэ).
+* `.env.prod`-д бөглөх account-ууд: **QPay** merchant (`QPAY_*`; production-д sandbox хориотой), **Twilio** (SMS код),
+  **SMTP** үйлчилгээ (захиалга, кодын имэйл), **Google OAuth client** (redirect URI
+  `https://<домэйн>/api/v1/auth/google/callback`). Хөгжүүлэлтийн орлуулагчийн аль нэг (`PAYMENTS_MODE=offline`,
+  `OAUTH_MODE=fake`, `SMS_MODE=console`, `MAIL_MODE=console`, `EMBEDDER=fake`, `LOCALIZER=fake`, `OTP_DEV_CODE`)
+  тохируулсан бол API `APP_ENV=prod` горимд асахгүй (`core/config.py`).
+* Сервер дээр код (`git clone`). **Build-д хэрэгтэй бүх зүйл commit хийгдсэн байна**, тэр дотор орчуулгын
+  `apps/web/messages/`.
 
-## First deploy
+## Анхны deploy
 
 ```bash
-cp .env.prod.example .env.prod      # fill in every CHANGE_ME: SITE_ADDRESS, SITE_URL, secrets, QPay, Twilio, SMTP, Google
-openssl rand -hex 24                # POSTGRES_PASSWORD (it goes into a URL: no special characters)
+cp .env.prod.example .env.prod      # бүх CHANGE_ME-г бөглөнө: SITE_ADDRESS, SITE_URL, нууц утгууд, QPay, Twilio, SMTP, Google
+openssl rand -hex 24                # POSTGRES_PASSWORD (URL-д ордог тул тусгай тэмдэгтгүй)
 openssl rand -base64 48             # JWT_SECRET
-make deploy-check                   # names every empty/CHANGE_ME/forbidden value (never prints a value)
+make deploy-check                   # хоосон, CHANGE_ME, хориотой утга бүрийн нэрийг хэлнэ (утгыг хэзээ ч хэвлэхгүй)
 
 docker compose -f infra/docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f infra/docker-compose.prod.yml --env-file .env.prod ps
 docker compose -f infra/docker-compose.prod.yml --env-file .env.prod logs -f api
 ```
 
-Order: Postgres and Redis -> `migrate` (`alembic upgrade head`, runs once) -> `api` (loads the model; `/readyz` is red until it is
-loaded, **the first start downloads ~1 GB** into the `hf-cache` volume and can take minutes) -> `web` -> `caddy`. Open
-`https://<domain>/`. The API's own probes are `/healthz` (alive) and `/readyz` (database, Redis, model); they are not published, check
-them inside the container: `docker compose ... exec api python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/readyz').read())"`.
+Асах дараалал:
 
-`SITE_URL`, `NEXT_PUBLIC_*` and the API's address are **baked into the web bundle at build time**: after changing `SITE_URL` run the
-`up -d --build` again. The same goes for `SHOP_TIMEZONE` (default `Asia/Ulaanbaatar`): it sets where a day begins in the
-dashboard, the CSV reports and the warehouse board, and which date the web calls today.
+1. Postgres, Redis.
+2. `migrate` (`alembic upgrade head`, нэг удаа ажиллана).
+3. `api` (model ачаална; ачаалж дуустал `/readyz` бэлэн биш гэж хариулна. **Анх асахад ~1 GB татаж** `hf-cache`
+   volume-д хадгалдаг тул хэдэн минут болж магадгүй).
+4. `web`, дараа нь `caddy`.
 
-## The catalogue and the first admin
+Дараа нь `https://<домэйн>/` хаягийг нээнэ. API-ийн `/healthz` (амьд эсэх), `/readyz` (өгөгдлийн сан, Redis, model)
+хоёрыг гадагш нээдэггүй. Container дотроос шалгана:
+`docker compose ... exec api python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/readyz').read())"`.
 
-A new database is empty. Two ways to fill it:
+`SITE_URL`, `NEXT_PUBLIC_*`, API-ийн хаяг **вэбийг build хийх үед тогтдог**. Тиймээс `SITE_URL`-ийг сольсны дараа
+`up -d --build`-ийг дахин ажиллуулна. `SHOP_TIMEZONE` (анхдагч `Asia/Ulaanbaatar`) мөн адил: самбар, CSV тайлан,
+агуулахын самбар дээр өдөр хэзээ эхлэхийг, вэб аль өдрийг "өнөөдөр" гэхийг тогтоодог.
 
-1. **Move this machine's clean database** (fast, recommended). Run these in bash (macOS, Linux or WSL2): the `>` of
-   Windows PowerShell 5.1 corrupts a binary dump. On the development machine:
+## Каталог ба анхны админ
+
+Шинэ өгөгдлийн сан хоосон байна. Дүүргэх хоёр арга:
+
+1. **Энэ компьютерийн цэвэр өгөгдлийн санг зөөх** (хурдан, зөвлөмж). Эдгээрийг bash дээр (macOS, Linux, WSL2)
+   ажиллуулна: Windows PowerShell 5.1-ийн `>` binary dump-ийг эвддэг. Эхлээд хөгжүүлэлтийн компьютер дээр
+   туршилтын account, захиалга, бараа явуулахгүйн тулд `make clean-test-data KEEP=<таны имэйл>` ажиллуулна
+   (`ARGS=--yes` нэмэх хүртэл зөвхөн тоолно). Дараа нь:
    ```bash
    docker exec angel-postgres-1 pg_dump -U angel -d angel -Fc > angel.dump
    tar czf media.tgz -C data/media .
    ```
-   On the server (after the first `up`, so the schema exists; the dump replaces it):
+   Сервер дээр (анхны `up` хийсний дараа, ингэснээр schema үүссэн байна; dump түүнийг солино):
    ```bash
    docker compose -f infra/docker-compose.prod.yml --env-file .env.prod stop api
    docker compose -f infra/docker-compose.prod.yml --env-file .env.prod exec -T postgres \
@@ -59,39 +71,38 @@ A new database is empty. Two ways to fill it:
    docker run --rm -v angel-prod_media:/media -v "$PWD:/in:ro" alpine tar xzf /in/media.tgz -C /media
    docker compose -f infra/docker-compose.prod.yml --env-file .env.prod start api
    ```
-   Run `make clean-test-data KEEP=<your email>` on the development machine first so that no test accounts, orders or products travel
-   (it is a dry run until you add `ARGS=--yes`).
-2. **Ingest the dataset on the server** (slow on a CPU): copy the Kaggle `styles.csv` and `images/` to the server, then
+2. **Сервер дээр dataset ачаалах** (CPU дээр удаан): Kaggle-ийн `styles.csv`, `images/`-ийг сервер рүү хуулаад
    `docker compose ... run --rm -v /path/to/fashion:/dataset:ro -e DATASET_DIR=/dataset api python scripts/ingest.py`.
 
-The first administrator (the password is read from the environment, not the command line):
+Анхны админ (нууц үгийг command line-аар биш, орчны хувьсагчаас уншина):
 
 ```bash
 docker compose -f infra/docker-compose.prod.yml --env-file .env.prod run --rm \
-  -e ADMIN_PASSWORD='<10+ characters>' api python -m angel.cli.admin create-admin --email you@example.com
+  -e ADMIN_PASSWORD='<10-аас доошгүй тэмдэгт>' api python -m angel.cli.admin create-admin --email you@example.com
 ```
 
-Warehouse staff: `create-warehouse` with the same arguments. Then sign in at `/login` and use `/admin`.
+Агуулахын ажилтанд ижил аргументтай `create-warehouse` ашиглана. Дараа нь `/login` дээр нэвтэрч `/admin` руу орно.
 
-In production every member of staff **must** set up two-factor sign-in before the back office opens (an authenticator app on
-their phone). Have them do it straight after the account is created, and keep their recovery codes safe. Keep `JWT_SECRET`
-stable: the two-factor secrets are encrypted with it, so changing it means `python -m angel.cli.admin reset-2fa --email ...`
-for each of them.
+Production-д ажилтан бүр удирдлагын хэсэг нээгдэхээс өмнө **заавал** хоёр шатлалт нэвтрэлт тохируулна (утсан дээрх
+баталгаажуулагч апп). Account үүсгэмэгц тэр даруй тохируулуулж, сэргээх кодыг нь найдвартай хадгалуулна. `JWT_SECRET`-ийг
+солихгүй байна: хоёр шатлалт нэвтрэлтийн нууц түлхүүрүүд түүгээр шифрлэгддэг. Солибол ажилтан бүрд
+`python -m angel.cli.admin reset-2fa --email ...` ажиллуулна.
 
 ## QPay
 
-Set `QPAY_CALLBACK_BASE_URL` (the compose file sets it to `SITE_URL`): QPay calls `https://<domain>/api/v1/webhooks/qpay` after a
-payment, so the site must be reachable from the internet. If a notification is lost the shopper can press "Check payment" on the
-order. Verify the credentials with `docker compose ... run --rm api python scripts/qpay_smoke.py` (it creates and cancels a 100 MNT invoice).
+`QPAY_CALLBACK_BASE_URL`-ийг compose файл `SITE_URL` болгож тохируулдаг. Төлбөрийн дараа QPay
+`https://<домэйн>/api/v1/webhooks/qpay` руу мэдэгддэг тул сайт интернетээс нээгддэг байх ёстой. Мэдэгдэл алдагдвал
+худалдан авагч захиалга дээрээ "Төлбөрөө шалгах" дарна. Credential-ийг
+`docker compose ... run --rm api python scripts/qpay_smoke.py`-ээр шалгана (100 ₮-ийн нэхэмжлэх үүсгээд цуцална).
 
-## Backup and restore
+## Backup ба restore
 
 ```bash
-make backup DIR=/var/backups/angel          # pg_dump (custom format) + the media volume; keeps the last 14 of each (KEEP=n)
+make backup DIR=/var/backups/angel          # pg_dump (custom format) + media volume; тус бүрийн сүүлийн 14-ийг үлдээнэ (KEEP=n)
 # cron:  0 3 * * *  cd /opt/angel && scripts/backup.sh /var/backups/angel
 ```
 
-To restore, **stop the API first**, from the folder that holds the backup:
+Сэргээхдээ **эхлээд API-г зогсооно**. Backup файлууд байгаа folder-оос:
 
 ```bash
 dc() { docker compose -f /opt/angel/infra/docker-compose.prod.yml --env-file /opt/angel/.env.prod "$@"; }
@@ -101,26 +112,28 @@ docker run --rm -v angel-prod_media:/media -v "$PWD:/in:ro" alpine tar xzf /in/m
 dc start api
 ```
 
-The restore re-creates the database's `vector` type. An API left running keeps the old one in its connections, so a photo
-search fails with a 500 (`cache lookup failed for type ...`) **while `/readyz` stays green**. Stopping it also means
-nothing is written while the data is being replaced. Copy the backups off the server. Redis holds only cache and
-rate-limit counters (nothing to back up).
+Сэргээхэд өгөгдлийн сангийн `vector` төрөл шинээр үүсдэг. API асаалттай үлдвэл холболтууд нь хуучин төрлийг санасаар
+байх тул **`/readyz` ногоон хэвээр атлаа** зургаар хайлт 500 алдаа (`cache lookup failed for type ...`) өгнө.
+Зогсоовол өгөгдөл солигдох зуур юу ч бичигдэхгүй. Backup-аа серверээс гадна хуулж хадгална. Redis-д зөвхөн cache, rate limit-ийн тоолуур байдаг
+тул backup хийх зүйл байхгүй.
 
-## Email delivery
+## Имэйл илгээлт
 
-Notification emails wait in the database and are retried for about 35 hours (`docs/accounts.md`, "The email outbox"), so a short
-SMTP outage loses nothing. **Watch for `email_gave_up` in the logs**, and after fixing the provider:
+Мэдэгдлийн имэйл өгөгдлийн санд дараалалд хүлээж, ойролцоогоор 35 цагийн турш дахин оролдогдоно
+([`accounts.md`](accounts.md), "Имэйлийн дараалал"). Тиймээс SMTP богино хугацаанд унахад юу ч алдагдахгүй.
+**Log дээр `email_gave_up` гарахыг ажиглана.** Үйлчилгээгээ зассаны дараа:
 
 ```bash
 docker compose -f infra/docker-compose.prod.yml --env-file .env.prod exec api python -m angel.cli.outbox status
 docker compose -f infra/docker-compose.prod.yml --env-file .env.prod exec api python -m angel.cli.outbox retry
 ```
 
-Old personal data is removed hourly by the API itself; the periods are the `*_RETENTION_*` settings (names and defaults in
-`.env.example`; add a line to `.env.prod` to change one). Confirm them, and how long order records must be kept, against current
-law before launch. Database backups keep what was deleted until they rotate out.
+Хуучин хувийн өгөгдлийг API өөрөө цаг тутам устгана. Хугацаануудыг `*_RETENTION_*` тохиргоо тогтооно (нэр, анхдагч
+утга `.env.example`-д; өөрчлөх бол `.env.prod`-д мөр нэмнэ). Нээхийн өмнө эдгээр хугацаа болон захиалгын бичлэгийг
+хэр удаан хадгалах ёстойг хүчин төгөлдөр хуультай тулгана. Устгасан өгөгдөл өгөгдлийн сангийн backup-д
+тэр backup солигдох хүртэл үлдэнэ.
 
-## Updating and rolling back
+## Шинэчлэх ба буцаах
 
 ```bash
 git pull
@@ -128,22 +141,23 @@ make deploy-check
 TAG=$(git rev-parse --short HEAD) docker compose -f infra/docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
-The `migrate` service runs the new migrations before `api` restarts. To roll back the code, check out the previous commit and run
-the same command with its tag (images are tagged `angel-api:<TAG>`, `angel-web:<TAG>`; the previous ones stay on the machine). Migrations
-are not rolled back automatically: take a `make backup` first when a release has a migration.
+`api` дахин асахаас өмнө `migrate` service шинэ migration-ийг ажиллуулна. Кодыг буцаах бол өмнөх commit руу очоод
+тэр commit-ийн tag-аар ижил тушаалыг ажиллуулна (image-ийн tag: `angel-api:<TAG>`, `angel-web:<TAG>`; өмнөх image-үүд
+машин дээр үлддэг). Migration автоматаар буцахгүй тул migration-тай хувилбар гаргахаас өмнө `make backup` хийнэ.
 
-## Operating notes
+## Ажиллуулах үеийн тэмдэглэл
 
-* **Logs**: structured JSON on stdout (`docker compose ... logs -f api`); CSP violations are logged as `csp_violation`. If a policy
-  problem blocks a page in production, `CSP_MODE=report-only` (on the `web` service) turns the policy into reports while you fix it.
-* **Security**: only Caddy publishes ports; Postgres and Redis are not reachable from outside. Cookies are `Secure`, the API trusts
-  `X-Forwarded-For` only because it sits behind Caddy and the web server (`TRUST_PROXY_HEADERS=true` is set by the compose file). Keep
-  `.env.prod` readable by you only (`chmod 600`) and out of git.
-* **One API process**: the model is loaded once per process and inference runs in a thread pool; do not add `--workers`. To scale,
-  run more servers behind a load balancer.
-* **Resources**: `docker stats`. The `api` container is the heavy one (model in memory).
-* **Smoke test locally** before a real deploy: set `SITE_ADDRESS=localhost`, `SITE_URL=https://localhost` and dummy non-sandbox values in a
-  throw-away `.env.prod` (use host names ending in `.invalid` for QPay and SMTP, so nothing leaves the machine),
-  `up -d --build`, then `curl -k https://localhost/`. Caddy listens on ports 80 and 443 on every network interface while
-  it runs. Clean up with `down -v`, which **deletes every volume, the database included: never run it on the real
-  server.** (This is how the files were checked.)
+* **Log:** stdout дээр бүтэцтэй JSON (`docker compose ... logs -f api`). CSP зөрчил `csp_violation` гэж бичигдэнэ.
+  Бодлогоос болж production дээр хуудас гацвал `web` service-д `CSP_MODE=report-only` тавина. Засах хооронд бодлого
+  хориглохгүй, зөвхөн мэдээлнэ.
+* **Аюулгүй байдал:** порт зөвхөн Caddy нээнэ; Postgres, Redis гаднаас хүрэхгүй. Cookie `Secure`. API Caddy болон
+  вэб server-ийн ард байдаг тул л `X-Forwarded-For`-т итгэнэ (compose `TRUST_PROXY_HEADERS=true` тавина).
+  `.env.prod`-ийг зөвхөн өөрөө уншиж чаддаг болгож (`chmod 600`), git-д бүү оруул.
+* **API нэг process:** model process тус бүрд нэг удаа ачаалагдаж, inference thread pool дээр явдаг тул `--workers` бүү
+  нэм. Ачааллыг даах бол load balancer-ийн ард хэд хэдэн сервер ажиллуулна.
+* **Ачаалал:** `docker stats`. Хамгийн их ашигладаг нь `api` container (model санах ойд байдаг).
+* **Жинхэнэ deploy-ийн өмнө локалдаа шалгах:** түр `.env.prod`-д `SITE_ADDRESS=localhost`,
+  `SITE_URL=https://localhost` болон sandbox биш хиймэл утга бичнэ (QPay, SMTP-ийн host-д `.invalid` төгсгөлтэй нэр
+  ашиглавал юу ч компьютерээс гарахгүй). `up -d --build` хийгээд `curl -k https://localhost/` ажиллуулна. Ажиллах
+  хугацаанд Caddy бүх сүлжээний interface дээр 80, 443 порт нээнэ. Дараа нь `down -v`-ээр цэвэрлэнэ. Энэ тушаал
+  **бүх volume-ийг, өгөгдлийн санг ч устгадаг тул жинхэнэ сервер дээр хэзээ ч бүү ажиллуул.**

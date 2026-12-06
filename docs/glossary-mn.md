@@ -1,51 +1,52 @@
-# Mongolian glossary
+# Монгол нэр томьёоны толь
 
-One word per idea, in the web messages (`apps/web/messages/mn/*.json`), the API's Mongolian texts (errors, emails, SMS) and the
-admin. `apps/web/src/i18n/glossary.test.ts` and `apps/api/tests/core/test_glossary.py` fail if a retired form comes back or an
-English word is left in a Mongolian message (brands and standards such as Angel, Google, QPay, JPEG, MB are allowed).
+Нэг ойлголтыг нэг үгээр нэрлэнэ. Вэбийн мессеж (`apps/web/messages/mn/*.json`), API-ийн монгол бичвэр (алдаа, имэйл,
+SMS), удирдлагын хэсэгт үйлчилнэ. Хуучирсан хэлбэр буцаж орвол эсвэл монгол мессежид англи үг үлдвэл
+`apps/web/src/i18n/glossary.test.ts`, `apps/api/tests/core/test_glossary.py` тестүүд унана (Angel, Google, QPay, JPEG,
+MB зэрэг брэнд, стандартыг зөвшөөрнө).
 
-| Idea | Use | Not |
+| Ойлголт | Хэрэглэх | Хэрэглэхгүй |
 | --- | --- | --- |
 | Bag (cart) | Сагс | Тэрэг |
-| Checkout / place the order | Захиалах | Төлбөр хийх (that is the payment step) |
+| Захиалга өгөх (checkout) | Захиалах | Төлбөр хийх (энэ нь төлбөрийн алхам) |
 | Wishlist | **Хадгалсан бараа** | Хүслийн жагсаалт |
-| Search by photo | **Зургаар хайх** | Харагдацаар хайлт |
-| Warehouse worker (the role) | **Агуулахын ажилтан** | |
-| Quantity left, stock filters and alerts | **үлдэгдэл** | нөөц (kept only in «нөөц код», a recovery code) |
-| Units sold but not yet shipped | **захиалагдсан** | захиалгад барьсан |
-| Number counted in the warehouse | **агуулахад байгаа тоо** | тавиур дээрх тоо |
-| Subtotal (goods without delivery) | **Барааны дүн** | Дэд дүн |
-| Profile page | **Миний мэдээлэл** | Профайл |
+| Зургаар хайлт | **Зургаар хайх** | Харагдацаар хайлт |
+| Агуулахын ажилтан (эрх) | **Агуулахын ажилтан** | |
+| Үлдсэн тоо, үлдэгдлийн шүүлтүүр ба сануулга | **үлдэгдэл** | нөөц (зөвхөн «нөөц код», өөрөөр хэлбэл сэргээх код, дээр үлдэнэ) |
+| Зарагдсан ч илгээгээгүй ширхэг | **захиалагдсан** | захиалгад барьсан |
+| Агуулахад тоолсон тоо | **агуулахад байгаа тоо** | тавиур дээрх тоо |
+| Хүргэлтгүй барааны дүн (subtotal) | **Барааны дүн** | Дэд дүн |
+| Profile хуудас | **Миний мэдээлэл** | Профайл |
 | Authenticator app | **баталгаажуулагч апп** | Authenticator апп |
-| A signed-in session | say **төхөөрөмж** («бусад төхөөрөмжөөс таныг гаргалаа») | нэвтрэлт дууслаа |
-| Activity log (staff changes) | **Үйлдлийн журнал** | Лог |
-| Overdue to ship | **Илгээх хугацаа хэтэрсэн** | Хоцорсон |
-| Shipping queue | **Илгээх дараалал** | |
+| Нэвтэрсэн session | **төхөөрөмж** гэж хэлнэ («бусад төхөөрөмжөөс таныг гаргалаа») | нэвтрэлт дууслаа |
+| Ажилтны өөрчлөлтийн бичлэг (activity log) | **Үйлдлийн журнал** | Лог |
+| Илгээх хугацаа хэтэрсэн (overdue) | **Илгээх хугацаа хэтэрсэн** | Хоцорсон |
+| Илгээх дараалал (shipping queue) | **Илгээх дараалал** | |
 | Complete the look | **Хослуулах бараа** | Look |
-| Quick add (card) | **Түргэн нэмэх** | |
+| Quick add (карт дээр) | **Түргэн нэмэх** | |
 | Buy again | **Дахин захиалах** | |
 | Security activity (account) | **Аюулгүй байдлын үйлдэл** | Аюулгүйн лог |
 | New device | **Шинэ төхөөрөмж** | |
-| Product | Бараа | Бүтээгдэхүүн (except in code comments) |
+| Product | Бараа | Бүтээгдэхүүн (кодын comment-оос бусад) |
 | Customer | Хэрэглэгч | Үйлчлүүлэгч |
-| Order status | Төлбөр хүлээгдэж байна · Төлөгдсөн · Илгээсэн · Хүргэгдсэн · Цуцлагдсан · **Төлбөр буцаагдсан** | Мөнгө буцаасан; plain «Буцаагдсан» (reads as returned goods) |
-| Refund (action / event) | **Төлбөр буцаах** · Төлбөр буцаагдсан | Буцаан олгох, Мөнгө буцаах |
+| Захиалгын төлөв | Төлбөр хүлээгдэж байна · Төлөгдсөн · Илгээсэн · Хүргэгдсэн · Цуцлагдсан · **Төлбөр буцаагдсан** | Мөнгө буцаасан; дан «Буцаагдсан» (буцаасан бараа мэт уншигдана) |
+| Refund (үйлдэл / event) | **Төлбөр буцаах** · Төлбөр буцаагдсан | Буцаан олгох, Мөнгө буцаах |
 | Review | Сэтгэгдэл | Тойм |
 | Sign in / out | Нэвтрэх / Гарах | Логин |
-| Suspend an account | Түр хаах · сэргээх | Блоклох |
+| Account түдгэлзүүлэх | Түр хаах · сэргээх | Блоклох |
 | Tracking number | **Илгээмжийн дугаар** | Хяналтын дугаар |
 | Delivery address | **Хүргэлтийн хаяг** | Хүргэх хаяг |
-| Usage / occasion (product attribute) | **Зориулалт** | Хэрэглээ |
+| Барааны зориулалт (usage) | **Зориулалт** | Хэрэглээ |
 | Next page | **Дараагийн** | Дараах |
 
-## How to write
+## Бичих дүрэм
 
-- Use everyday words. Instructions end in **-на уу / -үү** ("Нэр оруулна уу"), buttons are short verbs ("Хадгалах", "Болих").
-  Marketing copy on the home page may be warmer (-аарай).
-- An error says what happened and what to do next.
-- Do not show technical words (session, slug, idempotency, model) to shoppers or staff.
-- Never glue a case ending to a placeholder that holds a name or free text: it cannot fit every value. Write
-  «Сагснаас хасах: {name}», not «{name}-ийг сагснаас хасах». Ordinals after a number («{number}-р хувцас») are fine.
-- For "if this wasn't you" write «Хэрэв та өөрөө хийгээгүй бол», not «Хэрэв энэ та биш бол».
-- A sign-in code SMS must stay within 70 characters: Cyrillic text is sent 70 characters to a segment, so one more
-  character doubles the cost.
+- Өдөр тутмын үг хэрэглэнэ. Заавар **-на уу / -үү**-ээр төгсөнө ("Нэр оруулна уу"). Товч богино үйл үгтэй ("Хадгалах",
+  "Болих"). Нүүр хуудасны сурталчилгааны бичвэр арай дулаахан байж болно (-аарай).
+- Алдааны мессеж юу болсныг, дараа нь юу хийхийг хэлнэ.
+- Худалдан авагч, ажилтанд техникийн үг (session, slug, idempotency, model) бүү харуул.
+- Нэр эсвэл чөлөөт бичвэр агуулсан placeholder-т нөхцөл залгахгүй: бүх утгад тохирохгүй. «Сагснаас хасах: {name}» гэж
+  бичнэ, «{name}-ийг сагснаас хасах» гэхгүй. Тооны дараах дэс дугаар («{number}-р хувцас») зүгээр.
+- "Хэрэв энэ та биш бол" гэхийн оронд «Хэрэв та өөрөө хийгээгүй бол» гэж бичнэ.
+- Нэвтрэх кодын SMS 70 тэмдэгтэд багтах ёстой: кирилл бичвэрийг нэг сегментэд 70 тэмдэгтээр илгээдэг тул нэг тэмдэгт
+  илүү бол үнэ хоёр дахин болно.

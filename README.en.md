@@ -282,10 +282,12 @@ In the `apps/api` folder:
 
 ## More
 
+The documents in `docs/`, the comments in the code and the folder guides are in Mongolian.
+
 - All settings: [`.env.example`](.env.example)
 - Development and tests: [`docs/development.md`](docs/development.md)
 - Deploying to a server: [`docs/deploy.md`](docs/deploy.md)
-- Other documents: [`docs/`](docs/README.md). Each code folder has a guide in its `README.md` (in Mongolian).
+- Other documents: [`docs/`](docs/README.md). Each code folder has a guide in its `README.md`.
 
 ## License
 

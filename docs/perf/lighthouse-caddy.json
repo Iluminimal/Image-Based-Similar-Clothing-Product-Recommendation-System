@@ -1,0 +1,71 @@
+{
+  "lighthouse": "13.5.0",
+  "preset": "mobile, simulated slow 4G",
+  "runs": 5,
+  "measured": "2026-12-01T10:05:45.122Z",
+  "pages": {
+    "home": {
+      "url": "/",
+      "runs": [
+        86,
+        67,
+        88,
+        91,
+        94
+      ],
+      "performance": 88,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "fcp": 1683,
+      "lcp": 3794,
+      "tbt": 34,
+      "cls": 0.011,
+      "si": 1683,
+      "transferKb": 572,
+      "jsKb": 278
+    },
+    "listing": {
+      "url": "/products",
+      "runs": [
+        87,
+        89,
+        89,
+        89,
+        89
+      ],
+      "performance": 89,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "fcp": 1069,
+      "lcp": 3802,
+      "tbt": 30,
+      "cls": 0,
+      "si": 1069,
+      "transferKb": 474,
+      "jsKb": 276
+    },
+    "product": {
+      "url": "/products/41885/alma-women-blue-kurta-60000",
+      "runs": [
+        88,
+        93,
+        94,
+        84,
+        94
+      ],
+      "performance": 93,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "fcp": 1223,
+      "lcp": 3145,
+      "tbt": 36,
+      "cls": 0,
+      "si": 1223,
+      "transferKb": 459,
+      "jsKb": 287
+    }
+  }
+}

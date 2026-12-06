@@ -1,39 +1,39 @@
-# Search and catalogue API
+# Хайлт ба каталогийн API
 
-Everything is under `/api/v1`. Interactive docs: `/api/v1/docs`; schema: `make openapi` (writes
-`docs/openapi.json`, git-ignored). Errors are RFC 7807 `application/problem+json` with a
-`request_id`; `type` is a stable `urn:angel:problem:*` for the cases a client reacts to.
+Бүгд `/api/v1` дор. Интерактив баримт: `/api/v1/docs`. Schema: `make openapi` (`docs/openapi.json` бичнэ, git-д
+ордоггүй). Алдаа RFC 7807 `application/problem+json`, `request_id`-тай. Client хариу үйлдэл үзүүлдэг тохиолдолд `type`
+тогтвортой `urn:angel:problem:*` байна.
 
-## Running it
+## Ажиллуулах
 
 ```bash
-make infra && make migrate && make ingest     # once
-make api                                      # loads FashionCLIP (~2 s warm), then /readyz turns green
-make latency DEVICE=cpu                       # or DEVICE=mps: the report below
-make test                                     # 200 tests, no model download
-make test-ml                                  # real model + real catalogue quality checks
+make infra && make migrate && make ingest     # нэг удаа
+make api                                      # FashionCLIP ачаална (~2 секунд, cache-тэй бол), дараа нь /readyz ногоон болно
+make latency DEVICE=cpu                       # эсвэл DEVICE=mps: доорх хурдны тайлан
+make test                                     # тестүүд, model татахгүй
+make test-ml                                  # жинхэнэ model, жинхэнэ каталог дээрх чанарын шалгалт
 ```
 
-`/readyz` returns 503 until the database, Redis **and the model** are all up, so an orchestrator never
-routes traffic to a pod that cannot search. `/healthz` stays independent of them.
+Өгөгдлийн сан, Redis **ба model** гурвуулаа бэлэн болтол `/readyz` 503 буцаадаг тул orchestrator хайх чадваргүй
+instance руу хүсэлт явуулахгүй. `/healthz` эдгээрээс хамаарахгүй.
 
-## Endpoints
+## Endpoint
 
 | | |
 | --- | --- |
-| `POST /search/image` | multipart: `file` (+ optional filter fields, `limit`) |
+| `POST /search/image` | multipart: `file` (заавал биш: шүүлтүүрийн талбарууд, `limit`) |
 | `POST /search/text` | JSON: `{"query": "red floral dress", "limit": 24, "filters": {...}, "interpret": false}` |
-| `POST /search/garments` | multipart: `file`, filters, `limit` **per garment** (default 12): every garment found in the photo with its own products, see "Garments in the photo" |
-| `POST /search/detect` | multipart: `file` (one camera frame). Only finds the garments and returns their boxes, see "Live camera preview" |
-| `POST /search/hybrid` | multipart: `file`, `query`, optional `text_weight` (0..1), filters, `limit`, `interpret` |
-| `GET /products/{id}/similar` | stored embedding, no image inference; filters and `limit` as query params; optional `query`, `text_weight`, `interpret` blend a text in ("like this, but in red") |
-| `GET /products` | listing, see below |
-| `GET /products/{id}` | one product (404 if unknown or inactive) |
-| `GET /catalog/filters` | category tree, option lists and price range for a filter UI (cached 10 min) |
-| `GET /catalog/nav` | Women / Men / Kids, each with Clothing, Footwear and Accessories groups, sub-categories and article types, with active-product counts and the `path` the listing's `category` filter takes (cached 10 min, `Cache-Control: public, max-age=300`) |
-| `GET /catalog/sitemap` | active products as `id`, `slug`, `updated_at`, in id order, `page`/`page_size` up to 10,000 (the web app builds `/sitemap/{n}.xml` from it) |
+| `POST /search/garments` | multipart: `file`, шүүлтүүр, **хувцас тус бүрийн** `limit` (анхдагч 12): зурагт олдсон хувцас бүрийг өөрийн бараанууд дээр нь буцаана ("Зураг дээрх хувцас") |
+| `POST /search/detect` | multipart: `file` (камерын нэг кадр). Зөвхөн хувцсыг олж хайрцгуудыг буцаана ("Камерын шууд харагдац") |
+| `POST /search/hybrid` | multipart: `file`, `query`, заавал биш `text_weight` (0..1), шүүлтүүр, `limit`, `interpret` |
+| `GET /products/{id}/similar` | хадгалсан embedding ашиглана, зураг боловсруулахгүй. Шүүлтүүр, `limit` query параметрээр; заавал биш `query`, `text_weight`, `interpret` текст нэмж холино ("үүнтэй адил, гэхдээ улаан") |
+| `GET /products` | жагсаалт (доор) |
+| `GET /products/{id}` | нэг бараа (байхгүй эсвэл зарахаа больсон бол 404) |
+| `GET /catalog/filters` | шүүлтүүрийн UI-д ангиллын мод, сонголтуудын жагсаалт, үнийн хязгаар (10 минут cache) |
+| `GET /catalog/nav` | эмэгтэй / эрэгтэй / хүүхэд, тус бүрд хувцас, гутал, аксессуарын бүлэг, дэд ангилал, барааны төрөл, идэвхтэй барааны тоо, жагсаалтын `category` шүүлтүүрт өгөх `path` (10 минут cache, `Cache-Control: public, max-age=300`) |
+| `GET /catalog/sitemap` | идэвхтэй барааны `id`, `slug`, `updated_at` id-ийн дарааллаар, `page`/`page_size` 10,000 хүртэл (вэб `/sitemap/{n}.xml` үүсгэнэ) |
 
-All four searches return the same envelope:
+Дөрвөн хайлт ижил бүтцээр хариулна:
 
 ```jsonc
 {
@@ -51,277 +51,290 @@ All four searches return the same envelope:
 }
 ```
 
-`applied` is filled only with `interpret=true` (see "Filters from words" below). `detected` is the zero-shot FashionCLIP guess (top 3 article types, probabilities over every article type in the catalogue) for image
-and hybrid search, empty otherwise. It is **returned, not applied**: the UI shows "Detected: Shirts" and a
-user override is simply `article_type=...` on the next request. Prediction costs one small matrix product
-on top of the image embedding the search needs anyway; label embeddings are computed once at start-up.
+* `applied` зөвхөн `interpret=true` үед бөглөгдөнө ("Үгнээс шүүлтүүр гаргах").
+* `detected` бол зураг ба hybrid хайлтад FashionCLIP-ийн zero-shot таамаг (каталогийн бүх барааны төрөл дээрх магадлалын
+  эхний 3). Бусад үед хоосон. **Буцаадаг боловч хэрэглэдэггүй:** UI "Таньсан: цамц" гэж харуулна, хэрэглэгч солих бол
+  дараагийн хүсэлтэд `article_type=...` явуулна. Хайлтад ямар ч гэсэн хэрэгтэй зургийн embedding дээр нэг жижиг матрицын
+  үржвэр л нэмэгдэнэ (ангиллын нэрийн embedding-ийг асахад нэг удаа тооцно).
 
-### Live camera preview (`/search/detect`)
+### Камерын шууд харагдац (`/search/detect`)
 
-While the web camera dialog is open it outlines the garments in the live video with dotted frames (Amazon style), so the
-user can aim before capturing. Every ~350 ms the page sends one downscaled frame (longest side 480 px, JPEG) to
-`POST /search/detect`, which runs only decode + the localizer (no embedding, classifier or database) and returns
+Вэбийн камерын цонх нээлттэй байхад шууд видео дээрх хувцсыг тасархай хүрээгээр тэмдэглэдэг (Amazon шиг). Ингэснээр
+хэрэглэгч зураг авахын өмнө чиглүүлж чадна. Хуудас ~350 мс тутам жижигрүүлсэн нэг кадр (урт тал 480 px, JPEG)
+`POST /search/detect` руу илгээнэ. Энэ нь зөвхөн decode ба localizer ажиллуулдаг (embedding, ангилагч, өгөгдлийн сан
+байхгүй):
 
 ```jsonc
 { "regions": [{ "box": { "x": 0.1, "y": 0.1, "width": 0.4, "height": 0.5 }, "label": "...", "score": 0.93 }], "detect_ms": 55 }
 ```
 
-- Frames are **never stored** (same upload path as `/search/image`: in-memory parsing, only counts and timings are logged).
-  The camera dialog says so next to a "Highlight garments" checkbox that is on by default; the choice is remembered in
-  `localStorage`, and with it off nothing is sent. The frame leaves the browser only for this analysis.
-- Its own rate-limit bucket (`RATE_LIMIT_DETECT`, default `300/60`) so live frames do not use up the 20/min `image` budget
-  and a search is never blocked by them. The page waits for each answer before sending the next frame (never two in flight),
-  stops when the tab is hidden, the checkbox is off or the dialog closes, and gives up quietly (capturing still works) on a 429
-  or three failures in a row.
-- The page smooths the boxes between frames (`track-regions.ts`: IoU matching with stable ids, a box is kept two frames after it
-  disappears) and shows only boxes with score >= 0.4 and a label; the frames are indicators only, **Capture** takes the whole
-  frame and the garments are then searched as usual. The preview takes the camera's real aspect ratio so the boxes line up.
-- Measured on an M1/MPS: 480 px frame p50 58 ms, p95 61 ms (`make latency`); image searches running at the same time as a live
-  preview (one frame every 350 ms): p95 166 ms against ~155 ms alone.
+- Кадрыг **хэзээ ч хадгалахгүй** (`/search/image`-тай ижил upload зам: санах ойд задалж, зөвхөн тоо, хугацааг log-д
+  бичнэ). Камерын цонхонд анхдагчаар асаалттай "хувцсыг тодруулах" checkbox-ийн хажууд үүнийг бичсэн. Сонголтыг
+  `localStorage`-д санана, унтраалттай бол юу ч илгээхгүй. Кадр browser-оос зөвхөн энэ шинжилгээнд гарна.
+- Тусдаа rate limit (`RATE_LIMIT_DETECT`, анхдагч `300/60`) тул кадрууд зургийн хайлтын минутын 20-ийн хязгаарыг
+  идэхгүй, хайлтыг хэзээ ч хаахгүй. Хуудас өмнөх хариуг хүлээж байж дараагийн кадрыг илгээнэ (нэг дор хоёрыг
+  явуулахгүй). Tab нуугдах, checkbox унтрах, цонх хаагдахад зогсоно. 429 эсвэл дараалсан гурван алдаанд чимээгүй
+  болино (зураг авах ажиллаж байна).
+- Хуудас кадруудын хоорондох хайрцгийг гөлгөржүүлнэ (`track-regions.ts`: тогтвортой id-тай IoU тааруулалт, алга болсон
+  хайрцгийг хоёр кадр барина). Зөвхөн score >= 0.4, нэртэй хайрцгийг харуулна. Хүрээ зөвхөн заагч: **зураг авах** нь
+  бүтэн кадрыг авч, дараа нь хувцсыг ердийнхөөрөө хайна. Хайрцаг таарахын тулд харагдац камерын жинхэнэ харьцааг авна.
+- M1/MPS дээр хэмжсэн: 480 px кадр p50 58 мс, p95 61 мс (`make latency`). Шууд харагдац ажиллаж байх үед (350 мс тутам нэг
+  кадр) зэрэг явсан зургийн хайлт p95 166 мс (дангаараа ~155 мс).
 
-### Garments in the photo (`regions`)
+### Зураг дээрх хувцас (`regions`)
 
-A photo of an outfit has several garments, and one embedding of the whole picture mixes them. Image and hybrid
-search therefore first run a **localizer** (`ml/localizer.py: GarmentLocalizer`) that returns the garments it finds,
-most prominent first, and only the selected one is embedded and searched:
+Бүтэн хувцаслалтын зурагт хэд хэдэн хувцас байдаг бөгөөд бүтэн зургийн нэг embedding тэднийг холино. Тиймээс зураг ба
+hybrid хайлт эхлээд **localizer** (`ml/localizer.py: GarmentLocalizer`)-ийг ажиллуулна. Тэр олсон хувцсаа хамгийн
+тод нь эхэндээ байхаар буцаах бөгөөд зөвхөн сонгосон нэгийг embed хийж хайна:
 
-- `LOCALIZER=yolo` (default): `ml/yolo.py` runs YOLOv8m fine-tuned on Fashionpedia
-  ([`NovaAstro/YOLOv8m_fashion`](https://huggingface.co/NovaAstro/YOLOv8m_fashion), Apache-2.0, commit pinned). Only
-  garments and accessories are kept (shirt, pants, dress, shoe, bag, watch, ...; parts such as sleeve or pocket are
-  dropped), overlapping boxes are merged across classes, boxes under 1% of the picture are ignored, at most 5 are
-  returned and each is padded by 5%. Ranking is `score * sqrt(area)`, so the dress outranks a confident but tiny watch.
-  With no detection the whole picture is the only region. A plain catalogue photo is *not* unaffected: the detector
-  fires on about 90% of them and the crop scores slightly lower than the whole picture (category mAP@10 0.809 vs 0.825,
-  see `docs/ml-comparison.md` section 5).
-- `LOCALIZER=whole`: no detector; one region covering the picture (the baseline in `docs/ml-pipeline.md`).
-- `region` (form field, default `0`) picks which entry of `regions` to search; an index past the end is a 422
-  ("Хэсэг олдсонгүй"). The client sends the same photo again with the index the user tapped, the detector is
-  deterministic so indices are stable.
-- `regions[].box` is relative to the picture (0..1, top-left corner, width, height) so a UI can draw it over any
-  rendition of the photo. `timings.detect_ms` is the detector's share of the request (about 70 ms on an M1 with MPS).
-- Nothing about the photo is stored; regions only exist in the response.
+- `LOCALIZER=yolo` (анхдагч): `ml/yolo.py` Fashionpedia дээр fine-tune хийсэн YOLOv8m ажиллуулна
+  ([`NovaAstro/YOLOv8m_fashion`](https://huggingface.co/NovaAstro/YOLOv8m_fashion), Apache-2.0, commit тогтоосон). Зөвхөн
+  хувцас ба аксессуарыг үлдээнэ (цамц, өмд, даашинз, гутал, цүнх, цаг гэх мэт; ханцуй, халаас зэрэг хэсгийг хасна).
+  Ангиас үл хамааран давхцсан хайрцгийг нэгтгэж, зургийн 1%-аас жижгийг тооцохгүй, хамгийн ихдээ 5-ыг 5%-иар
+  томруулж буцаана. Эрэмбэ `score * sqrt(талбай)`: итгэлтэй таньсан жижиг цагаас даашинз түрүүлнэ. Юу ч олдоогүй бол
+  бүтэн зураг цорын ганц хэсэг болно. Энгийн каталогийн зурагт ч нөлөөлдөг: detector ~90%-д нь ажиллаж, тайрсан хэсэг
+  бүтэн зургаас арай муу оноо авдаг (ангиллын mAP@10 0.809, бүтэн зургийнх 0.825;
+  [`ml-comparison.md`](ml-comparison.md)).
+- `LOCALIZER=whole`: detector-гүй, бүтэн зураг нэг хэсэг ([`ml-pipeline.md`](ml-pipeline.md)-ийн суурь).
+- `region` (form талбар, анхдагч `0`) `regions`-ийн аль нэгийг сонгоно. Жагсаалтаас хэтэрсэн дугаар 422 ("Хувцас
+  олдсонгүй"). Client хэрэглэгчийн дарсан дугаартайгаар ижил зургийг дахин явуулна. Detector тогтвортой тул дугаар
+  өөрчлөгдөхгүй.
+- `regions[].box` зургийн харьцангуй хэмжээс (0..1, зүүн дээд булан, өргөн, өндөр) тул UI аль ч хэмжээний зураг дээр
+  зурж чадна. `timings.detect_ms` бол хүсэлтийн detector-ийн хувь (M1/MPS дээр ~70 мс).
+- Зургаас юу ч хадгалахгүй, хэсгүүд зөвхөн хариунд байна.
 
-`POST /search/garments` is the all-at-once version: it runs the same localizer, embeds **every** crop in one model batch,
-searches the catalogue once per garment and returns
+`POST /search/garments` бол бүгдийг нэг дор хийдэг хувилбар: ижил localizer ажиллуулж, тайрсан **бүх** хэсгийг model-ийн
+нэг багцаар embed хийж, хувцас бүрээр каталогаас нэг удаа хайна:
 
 ```jsonc
 { "garments": [{ "index": 0, "region": { "box": {...}, "label": "...", "score": 0.93 },
-                 "detected": [{ "article_type": "Shirts", ... }],     // zero-shot guess from this crop
+                 "detected": [{ "article_type": "Shirts", ... }],     // энэ хэсгийн zero-shot таамаг
                  "results": [{ "product": {...}, "similarity": 0.87 }] }],
   "timings": { "decode_ms": 6, "detect_ms": 64, "embed_ms": 30, "db_ms": 40, "total_ms": 142 } }
 ```
 
-Filters apply to every garment. `index` is the `region` to pass to `/search/image` (or `/search/hybrid`) to open that
-garment with more results or to refine it with words, and its results equal that single-garment search. One garment, or
-none found (whole picture), gives a single entry. The web app uses it for the first search of a photo, shows a section per
-garment and opens one on "See all matches". Same upload limits, `image` rate-limit bucket and error shapes as `/search/image`.
-Measured on an M1/MPS with a 3-product collage (about 3.5 garments each): p50 122 ms, p95 143 ms. The detector returns about 0.8 more garments than products per collage;
-in the one collage inspected they were real clothes the models in the product photos wear (trousers under a shirt), which
-show up as extra sections. The UI marks each garment with a numbered dot (Amazon style) rather than a name because the
-detector's labels are unreliable (shoes as "shorts").
+* Шүүлтүүр хувцас бүрд үйлчилнэ.
+* Тэр хувцсыг илүү олон үр дүнтэй нээх эсвэл үгээр тодруулахдаа `index`-ийг `/search/image` (эсвэл `/search/hybrid`)-д
+  `region` болгож өгнө. Үр дүн нь нэг хувцасны хайлттай тэнцүү.
+* Нэг хувцас эсвэл юу ч олдоогүй (бүтэн зураг) бол нэг бичлэг. Вэб зургийн анхны хайлтад үүнийг ашиглаж, хувцас бүрд
+  хэсэг гаргаж, "бүгдийг харах" дархад нэгийг нээнэ.
+* Upload-ийн хязгаар, `image` rate limit, алдааны хэлбэр `/search/image`-тай ижил.
+* M1/MPS дээр 3 барааны collage (тус бүрдээ ~3.5 хувцас): p50 122 мс, p95 143 мс. Detector collage бүрд барааны тооноос
+  дунджаар 0.8-аар илүү хувцас буцаасан. Шалгасан нэг collage-д эдгээр нь барааны зураг дээрх model-уудын өмссөн жинхэнэ
+  хувцас (цамцан доорх өмд) байсан бөгөөд нэмэлт хэсэг болж харагдана. Detector-ийн нэр найдваргүй (гутлыг "shorts"
+  гэх мэт) тул UI хувцас бүрийг нэрээр биш дугаартай цэгээр тэмдэглэнэ (Amazon шиг).
 
+### Шүүлтүүр
 
-### Filters
+Бүх газар ижил нэртэй (GET-д query string, multipart-д form талбар, JSON-д `filters` объект). "Аль нэг нь" гэвэл
+параметрийг давтана: `?gender=Men&gender=Unisex&color=Blue`.
 
-One vocabulary everywhere (query string for GET, form fields for multipart, `filters` object in JSON).
-Repeat a parameter for "any of": `?gender=Men&gender=Unisex&color=Blue`.
+`gender`, `master_category`, `sub_category`, `article_type`, `color`, `season`, `usage`, `min_price`, `max_price`
+(бүхэл **бага нэгж**, `min_price <= max_price`), `in_stock`.
 
-`gender`, `master_category`, `sub_category`, `article_type`, `color`, `season`, `usage`,
-`min_price`, `max_price` (integer **cents**, `min_price <= max_price`), `in_stock`.
+### Жагсаалт
 
-### Listing
+`GET /products?...шүүлтүүр&q=red+shirt&sort=price_asc&page=2&page_size=24`
 
-`GET /products?...filters&q=red+shirt&sort=price_asc&page=2&page_size=24`
+* `sort`: `newest` (анхдагч), `price_asc`, `price_desc`, `relevance` (`q` өгвөл анхдагч, `q`-гүй бол 422), `rating`
+  (дундаж, дараа нь сэтгэгдлийн тоо), `popular` (төлсөн, илгээсэн, хүргэсэн захиалгын зарагдсан тоо; тэнцвэл шинэ нь).
+  Эрэмбэ бүр `id`-ээр дуусдаг тул ижил үнэтэй бараа хуудас хооронд холигдохгүй.
+* **Монгол үг:** барааны нэр англиар тул `q`-д кирилл байвал доорх "Үгнээс шүүлтүүр гаргах" задлагч ч уншина. Бараа
+  **нэр** нь `q`-тай таарвал (дэлгүүрийн өөрийн монгол нэртэй бараа ажиллах ба `relevance`-д эхэнд гарна), **эсвэл**
+  ойлгосон зүйлтэй таарвал гарна: `эмэгтэй гутал` бол хүйс + гутлын төрлүүд. Хажуугийн латин үг (`nike пүүз`) нэрэнд
+  заавал байна. Хариу `"interpretation": {"applied": [...], "ignored": [...]}`-тай: `ignored` танигдаагүй монгол үгс
+  (`улаан цэцэгтэй даашинз` дахь `цэцэгтэй`), вэб хоёуланг нь харуулна. Хэрэглэгчийн сонгосон шүүлтүүрийг хэзээ ч
+  солихгүй. Юу ч танихгүй бол `interpretation` null. Англи хайлтыг задалдаггүй.
+* **Үсгийн алдаа тэвчих**, зөвхөн юу ч таараагүй үед, хоёр алхмаар:
+  1. Нэг үгэнд зэргэлдээ хоёр үсэг солигдсон (`Niek` нь `Nike`-тай яг ижил үр дүн өгнө): тийм бичлэг бүрийг бүтэн
+     үгээр хайх тул нарийвчлалтай (`services/catalog/spelling.py`; 4 ба түүнээс урт латин үг, нэг хайлтад нэг солилт).
+  2. Тэр ч олдохгүй бол барааны нэр дээр trigram тааруулалт (`pg_trgm` `word_similarity` 0.4, GIN index
+     `ix_products_name_trgm`).
 
-* `sort`: `newest` (default), `price_asc`, `price_desc`, `relevance` (default when `q` is given, 422 without `q`),
-  `rating` (average, then number of reviews) and `popular` (units sold in paid, shipped or delivered orders, newest on a tie).
-  Every order ends with `id`, so products sharing a price never reshuffle between pages.
-* **Mongolian words**: product names are English, so when `q` has Cyrillic in it, the words are also read by the parser
-  under "Filters from words" below. A product matches if its **name** matches `q` (a shop's own Mongolian product names
-  keep working, and they rank first under `relevance`) **or** it matches what was understood: `эмэгтэй гутал` is
-  gender plus footwear types. Latin words beside them (`nike пүүз`) must still be in the name. The page then carries
-  `"interpretation": {"applied": [...], "ignored": [...]}`, where `ignored` lists the Mongolian words that were not
-  recognised (`цэцэгтэй` in `улаан цэцэгтэй даашинз`), and the web shows both. A filter the shopper chose is never
-  replaced. With nothing recognised, `interpretation` is null. An English search is not interpreted.
-* **Typo tolerance**, only when nothing matched, in two steps. First, two neighbouring letters swapped in one word
-  (`Niek` finds exactly what `Nike` finds): every such spelling is searched as a whole word, so it is precise
-  (`services/catalog/spelling.py`; Latin words of 4 letters or more, one swap per search). If that finds nothing, a
-  trigram match on the product name (`pg_trgm` `word_similarity` at 0.4, GIN index `ix_products_name_trgm`). Either way
-  the page says `"fuzzy": true` and the web shows "No exact matches for “x”. Showing the closest results." An exact
-  match is never marked fuzzy, and a correct word pays nothing for the fallback.
-* `GET /products/{id}/complete-the-look?limit=8` (1 to 12): products that go with this one, from the complementary
-  sub-categories in `COMPLEMENTS` (`services/catalog/catalog.py`: a top gets bottoms, shoes, bags, watches, belts), same gender or
-  Unisex, active and in stock, the same `usage` first and then the best sellers, at most two per sub-category and taken in turn
-  so no category fills the row. 404 for an unknown product or one that is not selling.
-* `q` uses `websearch_to_tsquery` on the indexed `search_vector`: quotes, `or` and `-word` work and arbitrary
-  input never raises a syntax error.
-* Offset pagination with `total` and `pages`; a page past the end is an empty list, not an error.
-  `page_size` is at most 60. Unknown query parameters are a 422 (typos do not silently disable a filter).
-* `newest` orders by ingestion time; the dataset has no real release date. "New arrivals" on the home page
-  should decide what it means when it is built.
+  Аль ч тохиолдолд `"fuzzy": true` гэж мэдэгдэж, вэб "яг таарах зүйл алга, ойрыг нь харуулж байна" гэнэ. Яг таарсныг
+  fuzzy гэж тэмдэглэхгүй, зөв бичсэн үг энэ нэмэлт хайлтаас болж удаашрахгүй.
+* `GET /products/{id}/complete-the-look?limit=8` (1-12): энэ бараатай зохицох бараа. `COMPLEMENTS`-д заасан нөхөх дэд
+  ангиллаас (`services/catalog/catalog.py`: дээд хувцсанд доод хувцас, гутал, цүнх, цаг, бүс), ижил хүйс эсвэл Unisex,
+  идэвхтэй, үлдэгдэлтэй, эхлээд ижил `usage`, дараа нь их зарагдсан; дэд ангилал тус бүрээс хоёроос илүүгүй, ээлжлэн
+  авах тул нэг ангилал мөрийг дүүргэхгүй. Байхгүй эсвэл зарахаа больсон бараанд 404.
+* `q` нь index хийсэн `search_vector` дээр `websearch_to_tsquery` ашигладаг: хашилт, `or`, `-үг` ажиллах ба ямар ч
+  оролт syntax алдаа өгөхгүй.
+* `total`, `pages`-тай offset хуудаслалт. Төгсгөлөөс хэтэрсэн хуудас алдаа биш, хоосон жагсаалт. `page_size`
+  хамгийн ихдээ 60. Мэдэхгүй query параметр 422 (үсгийн алдаа шүүлтүүрийг чимээгүй унтраахгүй).
+* Dataset-д бодит гарсан огноо байхгүй тул `newest` ачаалсан цагаар эрэмбэлнэ.
 
-## Upload hardening
+## Upload-ийн хамгаалалт
 
-Nothing the client says is trusted. In order, for `/search/image` and `/search/hybrid`:
+Client-ийн хэлсэн юунд ч итгэхгүй. `/search/image`, `/search/hybrid`-д дарааллаар:
 
-| Check | Where | Result |
+| Шалгалт | Хаана | Үр дүн |
 | --- | --- | --- |
-| `Content-Length` over 8 MB + 64 KB | ASGI middleware, before reading | 413 |
-| body bytes counted while streaming (chunked or lying length) | ASGI middleware | 413 |
-| declared type not JPEG/PNG/WebP | route | 415 |
-| file part over 8 MB, empty file | route | 413 / 422 |
-| real format not JPEG/PNG/WebP (checked from magic bytes, so a GIF or HTML labelled `image/jpeg` fails) | Pillow `formats=` | 422 |
-| pixel count over 25 MP, read from the header **before** decoding (decompression bombs) | `load_image(max_pixels=)` | 422 |
-| truncated or corrupt data | Pillow | 422 |
-| decoded off the event loop (`asyncio.to_thread`), first frame only | service | |
+| `Content-Length` 8 MB + 64 KB-аас их | ASGI middleware, унших өмнө | 413 |
+| stream хийх явцад byte тоолно (chunked эсвэл худал урт) | ASGI middleware | 413 |
+| зарласан төрөл JPEG/PNG/WebP биш | route | 415 |
+| файл 8 MB-аас их, хоосон файл | route | 413 / 422 |
+| жинхэнэ формат JPEG/PNG/WebP биш (magic byte-аар шалгах тул `image/jpeg` гэж нэрлэсэн GIF, HTML унана) | Pillow `formats=` | 422 |
+| 25 MP-ээс их pixel, decode хийхээс **өмнө** header-ээс уншина (decompression bomb) | `load_image(max_pixels=)` | 422 |
+| тайрагдсан, эвдэрсэн өгөгдөл | Pillow | 422 |
+| event loop-оос гадуур decode (`asyncio.to_thread`), зөвхөн эхний кадр | service | |
 
-EXIF orientation is applied, then EXIF, ICC profile and comments are dropped from the decoded image; the
-upload is never re-encoded or written anywhere. Starlette would normally spool any file part over 1 MB into a
-temporary file; `MultiPartParser.spool_max_size` is raised above the upload limit so photos stay in memory
-(a test fails if a rollover happens). Error bodies never echo file content or library internals.
+EXIF-ийн эргэлтийг хэрэглэсний дараа decode хийсэн зургаас EXIF, ICC profile, comment-ыг хасна. Upload-ийг дахин
+encode хийдэггүй, хаана ч бичдэггүй. Starlette 1 MB-аас том файлыг түр файлд бичдэг тул `MultiPartParser.spool_max_size`-ийг
+upload-ийн хязгаараас дээш болгосон: зураг санах ойд үлдэнэ (түр файл үүсвэл тест унана). Алдааны хариу файлын агуулга,
+сангийн дотоод мэдээллийг хэзээ ч буцаахгүй.
 
-The decode, orientation and resize/pad code is the same `ml/preprocess.py` that ingestion uses
-(`load_image` got two optional parameters, `formats` and `max_pixels`; the defaults are unchanged), so a
-catalogue photo uploaded as a query matches its own product at similarity 1.0.
+Decode, эргэлт, resize/pad код ingestion-ийн `ml/preprocess.py`-тай нэг. Тиймээс каталогийн зургаар хайвал бараа нь
+1.0 төстэй байдалтай гарна.
 
-## Caching (Redis)
+## Cache (Redis)
 
-All operations are best effort with a 0.5 s timeout: a Redis error is a cache miss, never a failed search.
+Бүх үйлдэл 0.5 секундийн timeout-тай "чадахаараа": Redis-ийн алдаа cache miss болно, хайлт хэзээ ч унахгүй.
 
-| What | Key | TTL |
+| Юу | Key | Хугацаа |
 | --- | --- | --- |
-| text embedding (2 KB float32) | `emb:txt:{embedding_version}:{sha256(lowercased, whitespace-normalized query)}` | 24 h |
-| similar-products result | `sim:{embedding_version}:{product_id}:{limit}:{filters + text + weight hash}` | 5 min |
-| catalogue filter options | `catalog:filters:{embedding_version}` | 10 min |
+| текстийн embedding (2 KB float32) | `emb:txt:{embedding_version}:{sha256(жижиг үсэг, зай нэгтгэсэн query)}` | 24 цаг |
+| төстэй барааны үр дүн | `sim:{embedding_version}:{product_id}:{limit}:{шүүлтүүр + текст + жингийн hash}` | 5 минут |
+| каталогийн шүүлтүүрийн сонголтууд | `catalog:filters:{embedding_version}` | 10 минут |
 
-The embedding version (`fashion-clip@<rev>/pad`) is in every key, so re-embedding the catalogue invalidates
-everything without a flush. Similar results are short-lived because price and stock change; carts and
-checkout must read the database regardless.
+Embedding-ийн хувилбар (`fashion-clip@<rev>/pad`) key бүрд ордог тул каталогийг дахин embed хийхэд flush хийхгүйгээр
+бүх cache хүчингүй болно. Үнэ, үлдэгдэл өөрчлөгддөг тул төстэй барааны үр дүн богино настай. Сагс, checkout ямар ч
+тохиолдолд өгөгдлийн сангаас уншина.
 
-## Rate limiting
+## Rate limit
 
-Fixed window per client address and limit name, one atomic Lua script in Redis. Defaults per minute:
-image and hybrid search 20, text search 60, similar products 120; browsing (`/products`, `/catalog`) is not
-limited. Responses carry `X-RateLimit-Limit/Remaining/Reset`; a refused request is a 429 problem with
-`Retry-After`. Rejected uploads count too (the limit is checked before the upload is looked at). If Redis is
-unreachable the request is allowed and a warning logged. `X-Forwarded-For` is only honoured with
-`TRUST_PROXY_HEADERS=true`, otherwise a client could dodge the limit by sending it. Limits are `RATE_LIMIT_*`
-settings. A fixed window allows up to 2x the limit across a window boundary; that is acceptable for abuse
-protection, a sliding window would be needed for billing-grade accuracy.
+Client-ийн хаяг ба хязгаарын нэрээр тогтмол цонх, Redis дээрх нэг атомар Lua скрипт. Минутын анхдагч: зураг ба hybrid
+хайлт 20, текст хайлт 60, төстэй бараа 120. Үзэх (`/products`, `/catalog`) хязгааргүй.
 
-## Hybrid search: choosing the text weight
+* Хариу `X-RateLimit-Limit/Remaining/Reset`-тэй. Татгалзсан хүсэлт `Retry-After`-тай 429.
+* Татгалзсан upload ч тоологдоно (upload-ийг үзэхээс өмнө хязгаарыг шалгана).
+* Redis хүрэхгүй бол хүсэлтийг зөвшөөрч, анхааруулга log-д бичнэ.
+* `X-Forwarded-For`-ийг зөвхөн `TRUST_PROXY_HEADERS=true` үед хүндэтгэнэ, эс бөгөөс client түүнийг явуулж хязгаараас
+  зайлсхийнэ.
+* Хязгаарууд `RATE_LIMIT_*` тохиргоо. Тогтмол цонх зааг дээр 2 дахин ихийг зөвшөөрч болно. Буруу ашиглалтаас
+  хамгаалахад хангалттай, төлбөр тооцох нарийвчлалд гулсах цонх хэрэгтэй.
 
-`query vector = normalize((1 - w) * image + w * text)`. CLIP text and image vectors live in the same space
-but are not equally "loud" (a text-to-image cosine is about 0.3, image-to-image about 0.8), so an even 0.5
-split under-weights the text. Measured on 24 blue products (t-shirts, jeans, dresses, shoes, handbags, shirts),
-top-12 results, text = a colour word:
+## Hybrid хайлт: текстийн жинг сонгох
 
-| `w` | colour matches the text ("red") | still the same article type |
+`query vector = normalize((1 - w) * image + w * text)`. CLIP-ийн текст, зургийн vector нэг орон зайд байдаг ч "дуу чимээ"
+нь тэнцүү биш (текст-зургийн cosine ~0.3, зураг-зургийнх ~0.8) тул 0.5 : 0.5 хуваарь текстийг дутуу үнэлнэ. 24 цэнхэр
+бараан дээр (футболк, жинс, даашинз, гутал, гар цүнх, цамц) эхний 12 үр дүнгээр, текст нь өнгөний үг:
+
+| `w` | өнгө нь текстэд таарсан ("red") | барааны төрөл хэвээр |
 | --- | --- | --- |
-| 0.00 (image only) | 4% | 79% |
+| 0.00 (зөвхөн зураг) | 4% | 79% |
 | 0.35 | 17% | 80% |
 | 0.50 | 33% | 79% |
-| **0.65 (default)** | **53%** | **77%** |
+| **0.65 (анхдагч)** | **53%** | **77%** |
 | 0.80 | 80% | 52% |
-| 1.00 (text only) | 92% | 4% |
+| 1.00 (зөвхөн текст) | 92% | 4% |
 
-"in red": 41% / 80% at 0.5, 68% / 75% at 0.65, 87% / 51% at 0.8. "black" and "white" follow the same shape
-(colour 54% and 48% at 0.65 with 83% and 82% article type kept). 0.65 is the largest weight that keeps the garment;
-past ~0.75 the picture stops mattering. Clients can override per request with `text_weight`.
+"in red": 0.5 үед 41% / 80%, 0.65 үед 68% / 75%, 0.8 үед 87% / 51%. "black", "white" мөн ижил хэлбэртэй (0.65 үед өнгө
+54% ба 48%, төрөл 83% ба 82% хадгалагдана). 0.65 бол хувцсыг хадгалах хамгийн том жин; ~0.75-аас цааш зураг нөлөөлөхөө
+болино. Client хүсэлт бүрд `text_weight`-ээр солиж болно.
 
-## Filters from words (`interpret=true`)
+## Үгнээс шүүлтүүр гаргах (`interpret=true`)
 
-CLIP is a poor judge of "blue", "summer" or "under $50", and it only knows English. With `interpret=true` on
-`/search/text`, `/search/hybrid` and `/products/{id}/similar`, `services/catalog/query_parser.py` pulls those words
-out of the text (Mongolian and English) and turns them into real filters; whatever is left goes to the model. The
-response lists what was applied so a UI can show it:
+CLIP "цэнхэр", "зуны", "50$-аас доош" гэдгийг муу ойлгодог, бас зөвхөн англи хэл мэддэг. `/search/text`,
+`/search/hybrid`, `/products/{id}/similar`-д `interpret=true` өгвөл `services/catalog/query_parser.py` эдгээр үгийг
+(монгол, англи) текстээс авч жинхэнэ шүүлтүүр болгоно. Үлдсэн нь model руу явна. Хариу юу хэрэглэснийг жагсаадаг тул
+UI харуулж чадна:
 
 ```jsonc
 // POST /search/text {"query": "цэнхэр зуны цамц 50$-аас доош", "interpret": true}
 { "applied": [ {"key": "color", "value": "Blue"}, {"key": "season", "value": "Summer"},
                {"key": "article_type", "value": "Shirts"}, {"key": "max_price", "value": "17500000"} ],
-  "results": [ ... ] }   // text sent to CLIP: "Blue Summer Shirts"
+  "results": [ ... ] }   // CLIP рүү явсан текст: "Blue Summer Shirts"
 ```
 
-* **Recognised:** colour, gender, season, usage, "in stock", prices, and **Mongolian** garment words
-  (`даашинз`, `гутал`, `гар цүнх`; the list is `services/catalog/garment_words.py`, and every type name the Mongolian
-  site shows is in it). English garment words are left for the model and the name search. Two garments widen the
-  search; the general words `хувцас` and `аксессуар` are ignored when a garment is also named; `ба`, `өнгийн` and the
-  like are skipped. `men` / `эрэгтэй` also match `Unisex`, as the menu does. Mongolian case endings are handled (`цэнхэрээр`, `өвлийн`), but only whole words: `хар` (black) does not
-  match `харагдах`.
-* **Prices** need a currency mark or unit *and* a direction, otherwise the number is left in the text:
-  `under $50`, `50$-аас доош`, `20$-аас дээш`, `$20-$50`, `35 мянгаас доош`, `3.5 сая төгрөгөөс доош`.
-  Togrog amounts are used as they are (prices are stored in togrog minor units); `$` amounts are converted with a fixed
-  reference rate (`USD_IN_TOGROG`, search only).
-  "cheap" or "cheaper" has nothing to compare with and is not turned into a filter.
-* **Only real values:** a word becomes a filter only if the catalogue has that value (`GET /catalog/filters`).
-* **Your filters win:** a key you pass yourself (`color=Red`) is never overridden; the parser fills empty keys only,
-  and `applied` lists just what it did.
-* **What is embedded:** for hybrid and similar the leftover text only (the filters already carry the colour, and
-  adding "Blue" would pull results away from the photo). Text search also appends the English names ("Blue") so the
-  model still gets the meaning. If nothing is left, hybrid is a plain image search with those filters, similar is a
-  filtered similar, and `/search/text` answers 422 "Nothing to search for".
-* Off by default (`false`), so existing clients behave exactly as before; the web app sends `true`.
+* **Танидаг зүйл:** өнгө, хүйс, улирал, зориулалт, "үлдэгдэлтэй", үнэ, **монгол** хувцасны үг (`даашинз`, `гутал`,
+  `гар цүнх`; жагсаалт `services/catalog/garment_words.py`, монгол сайтад харагддаг бүх төрлийн нэр орсон). Англи
+  хувцасны үгийг model ба нэрийн хайлтад үлдээнэ. Хоёр хувцас бичвэл хайлт өргөснө. Хувцас нэрлэсэн бол ерөнхий
+  `хувцас`, `аксессуар` үгийг тооцохгүй. `ба`, `өнгийн` зэргийг алгасна. `men` / `эрэгтэй` цэсний адил `Unisex`-тэй ч
+  таарна. Монгол нөхцөлийг (`цэнхэрээр`, `өвлийн`) боловсруулдаг, гэхдээ зөвхөн бүтэн үгээр: `хар` нь `харагдах`-тай
+  таарахгүй.
+* **Үнэ** валютын тэмдэг эсвэл нэгж **ба** чиглэл хоёрыг шаардана, эс бөгөөс тоо текстэд үлдэнэ: `under $50`,
+  `50$-аас доош`, `20$-аас дээш`, `$20-$50`, `35 мянгаас доош`, `3.5 сая төгрөгөөс доош`. Төгрөгийн дүнг шууд хэрэглэнэ
+  (үнэ төгрөгийн бага нэгжээр хадгалагддаг). `$` дүнг тогтмол лавлагааны ханшаар (`USD_IN_TOGROG`, зөвхөн хайлтад)
+  хөрвүүлнэ. "cheap", "cheaper" харьцуулах зүйлгүй тул шүүлтүүр болохгүй.
+* **Зөвхөн бодит утга:** каталогт тэр утга байгаа үед л үг шүүлтүүр болно (`GET /catalog/filters`).
+* **Таны шүүлтүүр давамгайлна:** өөрөө өгсөн түлхүүрийг (`color=Red`) хэзээ ч солихгүй. Задлагч зөвхөн хоосныг
+  бөглөж, `applied` хийснээ л жагсаана.
+* **Юуг embed хийх:** hybrid, similar-д зөвхөн үлдсэн текст (өнгө шүүлтүүрт орсон, "Blue" нэмбэл үр дүн зургаас
+  холдоно). Текст хайлт англи нэрсийг ("Blue") ч нэмдэг тул model утгыг ойлгоно. Юу ч үлдэхгүй бол hybrid нь шүүлтүүртэй
+  энгийн зургийн хайлт, similar нь шүүлтүүртэй similar болно, `/search/text` 422 "Nothing to search for" буцаана.
+* Анхдагчаар унтраалттай (`false`), вэб `true` явуулдаг.
 
-## Measured latency
+## Хэмжсэн хурд
 
-Apple M1 (8 GB), PyTorch 2.14, Postgres 18 + pgvector 0.8.7, 41,885 products, warm model and caches
-empty for "cold" rows. **Client wall time** of the whole app in-process (middleware, multipart parsing, JSON
-serialization, Redis), 200 requests per row after a 10-request warm-up; real catalogue photos sent as JPEG
-bytes. Reproduce with `make latency DEVICE=cpu|mps`.
+Apple M1 (8 GB), PyTorch 2.14, Postgres 18 + pgvector 0.8.7, 41,885 бараа, model бэлэн, "cold" мөрүүдэд cache хоосон.
+Бүтэн апп-ын **client талын хугацаа** (middleware, multipart задлах, JSON, Redis), мөр бүрд 10 халаалтын дараа 200
+хүсэлт; жинхэнэ каталогийн зургийг JPEG-ээр явуулсан. `make latency DEVICE=cpu|mps`-ээр давтана.
 
-| | CPU p50 / p95 | MPS p50 / p95 | Target |
+| | CPU p50 / p95 | MPS p50 / p95 | Зорилт |
 | --- | --- | --- | --- |
-| **Image search**, original 1800x2400 upload | 62 / **71 ms** | 54 / **74 ms** | p95 < 400 ms |
-| Image search, phone-style 1280 px upload | 57 / **66 ms** | 49 / **58 ms** | p95 < 400 ms |
-| Image search + 5 filters | 78 / 82 ms | 86 / 105 ms | p95 < 400 ms |
-| Hybrid search (image + cached text) | 59 / 66 ms | 49 / 56 ms | p95 < 400 ms |
-| Text search, cold (embeds the text) | 32 / 39 ms | 33 / 44 ms | |
-| Text search, cached embedding | 16 / 19 ms | 12 / 15 ms | |
-| **Similar products**, cold | 22 / **30 ms** | 10 / **15 ms** | p95 < 50 ms |
-| Similar products, cached | 2.8 / 4.0 ms | 1.4 / 1.8 ms | p95 < 50 ms |
-| Listing, newest page 1 | 18 / 23 ms | 13 / 14 ms | |
-| Listing, filters + price sort | 22 / 27 ms | 19 / 22 ms | |
-| Listing, `q="red shirt"` | 17 / 22 ms | 10 / 15 ms | |
-| Listing, deep page 800 | 31 / 35 ms | 25 / 27 ms | |
-| `/catalog/filters` (cached; 54 ms uncached) | 2.1 / 2.7 ms | 1.0 / 1.1 ms | |
+| **Зургийн хайлт**, эх 1800x2400 upload | 62 / **71 мс** | 54 / **74 мс** | p95 < 400 мс |
+| Зургийн хайлт, утас шиг 1280 px upload | 57 / **66 мс** | 49 / **58 мс** | p95 < 400 мс |
+| Зургийн хайлт + 5 шүүлтүүр | 78 / 82 мс | 86 / 105 мс | p95 < 400 мс |
+| Hybrid хайлт (зураг + cache-тэй текст) | 59 / 66 мс | 49 / 56 мс | p95 < 400 мс |
+| Текст хайлт, cold (текст embed хийнэ) | 32 / 39 мс | 33 / 44 мс | |
+| Текст хайлт, cache-тэй embedding | 16 / 19 мс | 12 / 15 мс | |
+| **Төстэй бараа**, cold | 22 / **30 мс** | 10 / **15 мс** | p95 < 50 мс |
+| Төстэй бараа, cache-тэй | 2.8 / 4.0 мс | 1.4 / 1.8 мс | p95 < 50 мс |
+| Жагсаалт, шинэ, 1-р хуудас | 18 / 23 мс | 13 / 14 мс | |
+| Жагсаалт, шүүлтүүр + үнээр эрэмбэлэх | 22 / 27 мс | 19 / 22 мс | |
+| Жагсаалт, `q="red shirt"` | 17 / 22 мс | 10 / 15 мс | |
+| Жагсаалт, гүн 800-р хуудас | 31 / 35 мс | 25 / 27 мс | |
+| `/catalog/filters` (cache-тэй; cache-гүй 54 мс) | 2.1 / 2.7 мс | 1.0 / 1.1 мс | |
 
-With `LOCALIZER=yolo` (default) the detector adds about 65 ms per image search (p50 detect 64 ms, p95 127 ms on an M1/MPS)
-and the end-to-end MPS figures become: original upload 129 / **161 ms**, 1280 px upload 119 / **155 ms**, hybrid 122 / **145 ms**
-(all under the 400 ms target); four concurrent clients 398 / 508 ms at 9.5 requests/s because detector and embedder share the GPU.
-The table above was measured without a detector (`LOCALIZER=whole`).
+Дээрх хүснэгтийг detector-гүй (`LOCALIZER=whole`) хэмжсэн. `LOCALIZER=yolo` (анхдагч) үед detector зургийн хайлт бүрд
+~65 мс нэмнэ (M1/MPS дээр detect p50 64 мс, p95 127 мс). Бүтэн MPS-ийн тоо: эх upload 129 / **161 мс**, 1280 px upload
+119 / **155 мс**, hybrid 122 / **145 мс** (бүгд 400 мс-ийн зорилтоос доош). Зэрэг 4 client-д 398 / 508 мс, секундэд 9.5
+хүсэлт, учир нь detector ба embedder нэг GPU хуваалцдаг.
 
-Where the image-search time goes (CPU, p50, original upload, no detector): decode 5.8 ms, embed + classify 41 ms,
-database 14 ms. The model dominates; MPS saves about 13 ms of it. Filtered search costs more (it walks the
-HNSW index further to fill the page, see `ml-pipeline.md`) but stays well inside the target.
+Зургийн хайлтын хугацаа хаана зарцуулагдах (CPU, p50, эх upload, detector-гүй): decode 5.8 мс, embed + ангилах 41 мс,
+өгөгдлийн сан 14 мс. Model давамгайлна, MPS ~12 мс хэмнэнэ. Шүүлтүүртэй хайлт илүү үнэтэй (хуудсыг дүүргэхийн тулд HNSW
+index-ийг цааш явна, [`ml-pipeline.md`](ml-pipeline.md)), гэхдээ зорилтоос хол доогуур.
 
-**Concurrency.** Inference is serialized on one worker thread (MPS must not be driven from several threads),
-so under load requests queue for the model: with 4 concurrent clients p95 is 192 ms on CPU (23 req/s) and
-134 ms on MPS (34 req/s). The rate limit bounds how much one client can queue; horizontal scaling (more API
-processes) is the way to more throughput.
+**Зэрэгцэл.** Inference нэг worker thread дээр дараалж явна (MPS-ийг олон thread-ээс удирдаж болохгүй) тул ачаалалд
+хүсэлт model-ийг дараалж хүлээнэ: зэрэг 4 client-д p95 CPU дээр 192 мс (секундэд 23 хүсэлт), MPS дээр 134 мс (34
+хүсэлт). Rate limit нэг client-ийн дараалалд оруулах хэмжээг хязгаарлана. Илүү даах арга нь хэвтээ тэлэлт (олон API
+process).
 
-No index was added for listing: the slowest filtered query is under 30 ms at p95, so there is no evidence
-that one is needed.
+Жагсаалтад нэмэлт index нэмээгүй: шүүлтүүртэй хамгийн удаан query p95-аар 30 мс орчим тул хэрэгтэйг харуулах баримт
+алга.
 
-## Decisions worth knowing
+## Хайлтын бүртгэл
 
-* **Row loading.** Search and listing `defer` the `embedding` and `search_vector` columns: a hit never needs
-  its own 2 KB vector, and loading it was pure overhead.
-* **Connections are held only for the query**, never while decoding or running the model.
-* **Start-up** loads the model in a thread, runs one warm-up image and text inference and one similarity query
-  (first-request penalty was ~180 ms of connection and plan setup). The classifier labels come from the
-  database lazily and retry, so the API still boots when the database is a few seconds late.
-* **One label per article type.** A few types (e.g. "Shorts") exist under two parents; duplicated prompts would
-  split the probability, so the parent with the most products represents the type.
-* `ProblemError` is an `HTTPException` subclass: FastAPI converts any other exception raised while reading a
-  request body into a generic 400, which hid the 413 for streamed oversize uploads.
-* Prices are integer cents in the API; `in_stock` is a boolean, the exact quantity is not exposed.
+Хайлт бүр бүтэцтэй log мөр (`search`: `kind`, `results`, `total_ms`, `cached`) гаргаж, `search_logs` хүснэгтэд нэг мөр
+нэмнэ: **төрөл, үр дүнгийн тоо, үргэлжилсэн хугацаа, cache ашигласан эсэх, цаг.** Зураг, хайсан үг, хэрэглэгч, IP
+хаягийн багана байхгүй (тест `tests/catalog/test_search_log_api.py` багануудын жагсаалтыг шалгана).
 
-## Known limits
+* Төрөл: `image`, `garments` (үр дүн нь бүх хувцасны нийлбэр), `text`, `hybrid`, `similar`. `similar`-ийг зөвхөн
+  хэрэглэгч барааны хуудсан дээр үгээр тодруулахад бичнэ. Хуудас нээхэд өөрөө гардаг "төстэй бараа", камерын
+  `/search/detect`, жагсаалтын `/products?q=` болон хайлтын санал тооцогдохгүй. Амжилтгүй хайлтыг бичихгүй.
+* Хариуг илгээсний дараа тусдаа session-оор бичнэ. Бичиж чадахгүй бол `search_log_failed` анхааруулга гаргах ба
+  хайлт амжилттай хэвээр.
+* `SEARCH_LOG_RETENTION_DAYS` (180)-аас хуучин мөрийг цаг тутмын цэвэрлэгээ устгана.
+* Удирдлагын самбарт харуулах дэлгэц байхгүй; SQL-ээр уншина, жишээ нь:
+  `SELECT kind, count(*), round(avg(duration_ms)) AS avg_ms FROM search_logs GROUP BY kind;`
 
-* HEIC/HEIF (iPhone "high efficiency" photos) is not accepted; browsers convert to JPEG on upload.
-* The dataset lists a few photos under two products (a t-shirt photo also appears as a watch), so an exact
-  tie at the top of an image search can legitimately contain the wrong article type.
-* `search_logs` (spec section 3) is not a table yet: every search emits a structured log line (`kind`,
-  `results`, `total_ms`, `cached`; never the image or the query text).
-* Start-up asks the Hugging Face Hub whether the pinned revision is cached; offline it falls back to the cache.
+## Мэдэх хэрэгтэй шийдвэрүүд
+
+* **Мөр ачаалах.** Хайлт, жагсаалт `embedding`, `search_vector` баганыг `defer` хийдэг: үр дүнд өөрийн 2 KB vector хэрэггүй,
+  ачаалах нь цэвэр нэмэлт зардал байсан.
+* **Холболтыг зөвхөн query-д барина**, decode, model ажиллуулах үед хэзээ ч биш.
+* **Асах үед** model-ийг thread дээр ачаалж, нэг халаалтын зураг, текст inference ба нэг төстэй байдлын query
+  ажиллуулна (эхний хүсэлтэд холболт, plan бэлтгэхэд ~180 мс нэмэгддэг байсан). Ангилагчийн нэрсийг өгөгдлийн сангаас
+  хойшлуулж авч, дахин оролддог тул өгөгдлийн сан хэдэн секунд хоцорсон ч API асна.
+* **Барааны төрөл бүрд нэг нэр.** Зарим төрөл (жишээ нь "Shorts") хоёр эцэг ангилалд байдаг. Давхар prompt магадлалыг
+  хуваах тул хамгийн олон бараатай эцэг төрлийг төлөөлнө.
+* `ProblemError` бол `HTTPException`-ийн дэд класс: FastAPI хүсэлтийн биеийг унших үед гарсан бусад exception-ийг ерөнхий
+  400 болгодог бөгөөд stream-ээр ирсэн хэт том upload-ийн 413 нуугддаг байсан.
+* API-д үнэ бүхэл тоо (бага нэгж). `in_stock` boolean: яг тоо ширхгийг гаргахгүй.
+
+## Мэдэгдэж буй хязгаарлалт
+
+* HEIC/HEIF (iPhone-ы "high efficiency" зураг) хүлээж авдаггүй; browser upload хийхдээ JPEG болгодог.
+* Dataset-д цөөн зураг хоёр бараанд давхар бүртгэгдсэн (футболкийн зураг цагт ч гардаг). Тиймээс зургийн хайлтын эхний
+  яг тэнцсэн үр дүнд буруу төрөл орж болно.
+* Асах үед тогтоосон revision cache-д байгаа эсэхийг Hugging Face Hub-аас асуудаг. Offline бол cache ашиглана.

@@ -1,110 +1,92 @@
-# Production checklist
+# Дэлгүүр нээхийн өмнөх жагсаалт
 
-What has to be true before the shop takes a real order. `docs/deploy.md` says **how** to deploy; this says what is still
-missing.
+Дэлгүүр жинхэнэ захиалга авахаас өмнө бүрдсэн байх ёстой зүйлс. [`deploy.md`](deploy.md) **яаж** байршуулахыг,
+энэ баримт **юу дутуу** байгааг хэлнэ.
 
-## 1. The code
+## 1. Кодын мэдэгдэж буй хязгаарлалт
 
-The audit of November 2026 found eleven problems. Ten were real and are **fixed**, each with a test that failed before the
-fix:
+* **Монгол хайлт** `apps/api/src/angel/services/catalog/garment_words.py` дэх үгсийг ойлгоно (монгол сайтад харагддаг
+  бүх төрлийн нэр, түгээмэл ойролцоо үгс). Жагсаалтыг худалдан авагч хянаагүй тул **уншиж үзээд** танай
+  хэрэглэгчдийн хэлдэг үгийг нэмнэ. Бусад монгол үгийг тооцохгүй бөгөөд хуудсан дээр үүнийг хэлдэг.
+* **Сольж бичсэн үсгийг** нэг хайлтад нэг үгэнд, 4 ба түүнээс урт латин үгэнд л засна.
+* **Утасны харагдацыг** компьютерийн browser дээр 390 px өргөнөөр хуудасны өргөнийг хэмжиж шалгасан. Жинхэнэ утсан дээр
+  туршаагүй.
+* **CSV** файл UTF-8 byte order mark-тай, formula-ийн халдлагаас хамгаалсан. Гэхдээ Excel дээр нээж үзээгүй.
 
-* an upload that is not a picture could make the server install a package from the internet while running (this had also
-  happened on a development machine, during the API tests);
-* checkout did not fit a phone, and the dashboard could become much wider than one;
-* the header search found nothing for Mongolian words, and missed some swapped letters;
-* reports counted days in UTC, CSV amounts read 100 times too large, and the orders CSV stopped at 10,000 rows;
-* "Add to Bag" said nothing while offline and sent the request later;
-* the English order page named the delivery methods differently from checkout.
+## 2. Account, нууц утгууд (та бэлдэнэ)
 
-The eleventh was **withdrawn**: the audit said the Bag shows its skeleton for about 20 seconds when the API is down. That
-was not measured. Measured, the error and "Try again" appear after 7.5 seconds, the normal time for three retries.
+`.env.prod`-д бичиж (`chmod 600`, git-д бүү оруул) `make deploy-check` ажиллуулна.
 
-### Known limits that remain
+- [ ] Сервер рүү DNS заасан **домэйн:** `SITE_ADDRESS`, `SITE_URL`.
+- [ ] **Нууц утгууд:** `POSTGRES_PASSWORD`, `JWT_SECRET` (тушаал нь `deploy.md`-д). `JWT_SECRET`-ийн хуулбарыг
+      найдвартай хадгална: ажилтнуудын хоёр шатлалт нэвтрэлтийн нууц түлхүүр түүгээр шифрлэгддэг.
+- [ ] **QPay merchant:** `QPAY_BASE_URL` (sandbox биш), `QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE`.
+      `scripts/qpay_smoke.py` ажиллуулна. Дараа нь жижиг жинхэнэ захиалга төлж, удирдлагын хэсгээс буцааж, QPay-ийн
+      өөрийн бичлэгээс хоёуланг нь шалгана.
+- [ ] **Twilio:** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`. Хэрэглэгчдийн ашигладаг үүрэн холбооны
+      оператор бүрийн дугаар руу жинхэнэ код илгээж үзнэ.
+- [ ] **SMTP:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`. Илгээх домэйндээ SPF, DKIM, DMARC
+      тохируулж, имэйл spam биш inbox-д очиж буйг шалгана.
+- [ ] **Google нэвтрэлт:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, redirect URI
+      `https://<домэйн>/api/v1/auth/google/callback`.
+- [ ] `OTP_DEV_CODE` **хоосон**. (`APP_ENV=prod` үед энэ утга эсвэл fake, offline, console, sandbox тохиргоотой бол API
+      асахгүй.)
 
-* **Mongolian search** knows the words in `apps/api/src/angel/services/catalog/garment_words.py` (every type name the
-  Mongolian site shows, and common synonyms). The list was not reviewed by a shopper: **read it through** and add the words
-  your customers use. Other Mongolian words are ignored, and the page says so.
-* **Swapped letters** are repaired in one word per search, for Latin words of four letters or more.
-* **Phone layout** is measured as page width in a desktop browser at 390 px. It was not tried on a real phone.
-* The **CSV** files have a UTF-8 byte order mark and protect against formulas, but were not opened in Excel itself.
+QPay, Twilio, SMTP, Google-ийн алийг нь ч жинхэнэ үйлчилгээгээр туршаагүй.
 
-## 2. Accounts and secrets (yours to provide)
+## 3. Дэлгүүр өөрөө
 
-Put them in `.env.prod` (`chmod 600`, never in git), then run `make deploy-check`.
+- [ ] **Туршилтын каталогийг солих.** Бараанууд судалгааны dataset-ээс авсан, үнэ, үлдэгдлийг нь зохиомлоор үүсгэсэн.
+      Худалдаа хийхэд өөрийн бараа хэрэгтэй. Dataset-ийн зургийг нийтэд харуулахын өмнө лицензийг нь шалгана.
+- [ ] Дэлгүүрийн жинхэнэ хаяг, хүргэлтийн төрөл, төлбөр, хугацаа бодит боломжтой чинь таарна.
 
-- [ ] **Domain** with DNS pointing at the server: `SITE_ADDRESS`, `SITE_URL`.
-- [ ] **Secrets:** `POSTGRES_PASSWORD`, `JWT_SECRET` (commands in `deploy.md`). Keep a safe copy of `JWT_SECRET`: staff
-      two-factor secrets are encrypted with it.
-- [ ] **QPay merchant:** `QPAY_BASE_URL` (not the sandbox), `QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE`.
-      Run `scripts/qpay_smoke.py`, then pay one small real order, refund it from the admin panel, and confirm both in
-      QPay's own records.
-- [ ] **Twilio:** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`. Send a real code to a number on each
-      mobile operator your customers use.
-- [ ] **SMTP:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`. Set up SPF, DKIM and DMARC for
-      the sending domain, and check that a message reaches an inbox rather than spam.
-- [ ] **Google sign-in:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, redirect URI
-      `https://<domain>/api/v1/auth/google/callback`.
-- [ ] `OTP_DEV_CODE` is **empty**. (With `APP_ENV=prod` the API refuses to start with it, or with any fake, offline,
-      console or sandbox setting.)
+## 4. Хууль зүй (та эсвэл хуульч)
 
-None of QPay, Twilio, SMTP or Google has been tried against the real service.
+[`data-inventory.md`](data-inventory.md) дэлгүүр ямар хувийн өгөгдөлтэй харьцдагийг жагсааж, эцэст нь хариулах
+асуултуудыг тавьсан. Бичвэрийг боловсруулах хүнд өгнө.
 
-## 3. The shop itself
+- [ ] **Сайтад нууцлалын бодлого, үйлчилгээний нөхцөлийн хуудас алга.** Хоёуланд нь таны эсвэл хуульчийн бичвэр
+      хэрэгтэй. Дараа нь хуудсыг нэмж болно.
+- [ ] **Буцаах хугацаа:** анхдагчаар 14 хоног (`RETURN_WINDOW_DAYS`). Энэ хугацаа болон буцаалтын хүргэлтийг хэн төлөхийг
+      хүчин төгөлдөр хуультай тулгана.
+- [ ] **Өгөгдөл хадгалах хугацаа:** `OTP_RETENTION_HOURS` (24), `REFRESH_TOKEN_RETENTION_DAYS` (30),
+      `SECURITY_EVENT_RETENTION_DAYS` (180), `EMAIL_SENT_RETENTION_DAYS` (7), `EMAIL_FAILED_RETENTION_DAYS` (30), мөн
+      захиалгын бичлэгийг **заавал** хэр удаан хадгалах.
 
-- [ ] **Replace the demo catalogue.** The products come from a research dataset, and their prices and stock are generated.
-      Selling needs your own products, and showing the dataset's photos in public needs its licence checked.
-- [ ] Real store address, delivery methods, fees and delivery times match what you can actually do.
+Эдгээр тохиргоо `.env.example`-д бий, `.env.prod.example`-д алга. Өөрчлөх бол `.env.prod`-д мөр нэмнэ.
 
-## 4. Legal (you or a lawyer)
+## 5. Ажиллуулах
 
-[`data-inventory.md`](data-inventory.md) (in Mongolian) lists what personal data the shop handles and ends with the
-questions to answer. Give it to whoever writes the texts.
+- [ ] Анхны админ, агуулахын account үүсгэж, тэр даруй хоёр шатлалт нэвтрэлт тохируулж, сэргээх кодыг хадгална.
+- [ ] **Log-ийг ажиглах.** Апп JSON log бичдэг боловч өөрөө сануулга илгээдэггүй. Тиймээс эдгээр event дээр сануулга
+      тохируулна:
 
-- [ ] **The site has no privacy policy and no terms of service page.** Both need text from you or a lawyer; the pages can
-      then be added.
-- [ ] **Return window:** the default is 14 days (`RETURN_WINDOW_DAYS`). Confirm it, and who pays return delivery, against
-      current law.
-- [ ] **How long data is kept:** `OTP_RETENTION_HOURS` (24), `REFRESH_TOKEN_RETENTION_DAYS` (30),
-      `SECURITY_EVENT_RETENTION_DAYS` (180), `EMAIL_SENT_RETENTION_DAYS` (7), `EMAIL_FAILED_RETENTION_DAYS` (30), and how
-      long order records **must** be kept.
-
-These settings are listed in `.env.example`, not in `.env.prod.example`. Add a line to `.env.prod` to change one.
-
-## 5. Running it
-
-- [ ] Create the first administrator and warehouse accounts, set up two-factor sign-in at once, store the recovery codes.
-- [ ] **Watch the logs.** The app writes JSON logs and sends no alerts of its own, so set up an alert on these events:
-
-      | Event | Meaning |
+      | Event | Утга |
       | --- | --- |
-      | `refund_failed_will_retry`, `refund_retry_failed` | a customer's money has not gone back yet |
-      | `payment_setup_failed`, `payment_reconcile_failed` | payments are not being created or checked |
-      | `email_gave_up` | an email was dropped after all retries (`deploy.md`, "Email delivery") |
-      | `email_failed`, `outbox_failed`, `sms_failed` | messages are not going out |
-      | `order_expiry_failed`, `housekeeping_failed` | a background job is failing |
-      | `readiness_probe_failed` | the database, Redis or the model is unavailable |
-      | `unhandled_exception` | a request failed with a 500; `/readyz` can stay green meanwhile |
+      | `refund_failed_will_retry`, `refund_retry_failed` | хэрэглэгчийн мөнгө хараахан буцаагүй |
+      | `payment_setup_failed`, `payment_reconcile_failed` | төлбөр үүсэхгүй эсвэл шалгагдахгүй байна |
+      | `email_gave_up` | бүх оролдлогын дараа имэйл орхигдсон (`deploy.md`, "Имэйл илгээлт") |
+      | `email_failed`, `outbox_failed`, `sms_failed` | мессеж явахгүй байна |
+      | `order_expiry_failed`, `housekeeping_failed` | ард ажилладаг ажил унаж байна |
+      | `readiness_probe_failed` | өгөгдлийн сан, Redis эсвэл model ажиллахгүй байна |
+      | `unhandled_exception` | хүсэлт 500-аар унасан; энэ үед `/readyz` ногоон хэвээр байж болно |
 
-- [ ] An outside check that the site is up.
-- [ ] **Backups:** schedule `make backup` (cron line in `deploy.md`), **copy the files off the server**, and rehearse a
-      restore on the server, **with the API stopped** as `deploy.md` shows.
+- [ ] Сайт ажиллаж байгаа эсэхийг гаднаас шалгадаг хяналт.
+- [ ] **Backup:** `make backup`-ийг хуваарьт оруулах (cron мөр `deploy.md`-д), **файлуудыг серверээс гадна хуулах**,
+      `deploy.md`-д зааснаар **API-г зогсоож** сервер дээр сэргээх туршилт хийх.
 
-### What has been rehearsed
+### Локалд туршсан зүйл
 
-On the development machine (Apple Silicon, Docker with 4 GB of memory), the whole production Compose stack was run once
-with a throw-away `.env.prod` and `APP_ENV=prod`, then removed:
+Хөгжүүлэлтийн компьютер дээр (Apple Silicon, Docker-т 4 GB санах ой) production-ий Compose stack-ийг түр `.env.prod`,
+`APP_ENV=prod`-тэй бүтнээр нь нэг удаа ажиллуулсан:
 
-* Both images build for `linux/arm64` (API 2.9 GB, web 315 MB). `make deploy-check` passes with the throw-away values,
-  every service starts and those with a health check become healthy, `https://localhost/` answers with the security headers, and the shop's time zone
-  works inside the Linux image. The API used about 1 GB of memory when idle.
-* With the **real** FashionCLIP and YOLO models and the development catalogue's 41,885 products (only the product and
-  category tables were copied, with a few pictures): three product photos each found their own product first, and
-  Mongolian searches worked. A text file, a HEIC header, a truncated JPEG and an empty file all got 422, nothing was
-  installed in the container, and the log had no errors up to that point.
-* The detector gives identical labels, scores and boxes on 12 pictures with and without the upload fix. Its labels can
-  be wrong on pictures of a single item (a handbag read as "vest"); the photos tried still found their product.
-* `make backup` ran, and its database dump and picture archive restored damaged data exactly. Restoring while the API
-  was running made the next photo search fail with a 500, although `/readyz` stayed green. `deploy.md` now stops the API
-  first; those commands were run as written, and photo searches worked afterwards.
+* Хоёр image `linux/arm64`-д build хийгдсэн (API 2.9 GB, вэб 315 MB). `make deploy-check` түр утгуудаар тэнцсэн. Бүх
+  service асаж, health check-тэйнүүд нь healthy болсон. `https://localhost/` аюулгүй байдлын header-тэй хариулсан,
+  дэлгүүрийн цагийн бүс Linux image дотор ажилласан. API идэвхгүй үедээ ~1 GB санах ой ашигласан.
+* **Жинхэнэ** FashionCLIP, YOLO model ба хөгжүүлэлтийн каталогийн 41,885 бараатай: гурван барааны зургаар хайхад бараа
+  бүр эхэнд гарсан, монгол хайлт ажилласан. Бичвэрийн файл, HEIC header, тайрагдсан JPEG, хоосон файл бүгд 422 авсан.
+* `make backup` ажиллаж, эвдсэн өгөгдлийг өгөгдлийн сангийн dump ба зургийн архиваас яг сэргээсэн. API ажиллаж байх
+  үед сэргээхэд дараагийн зургаар хайлт 500 алдаа өгсөн (`/readyz` ногоон хэвээр). `deploy.md` дэх, API-г эхлээд
+  зогсоодог тушаалуудаар сэргээхэд хайлт ажилласан.
 
-**Not** rehearsed: a real server and domain, a Let's Encrypt certificate, and every outside service (section 2).
+**Туршаагүй:** жинхэнэ сервер ба домэйн, Let's Encrypt сертификат, гадны бүх үйлчилгээ (2-р хэсэг).

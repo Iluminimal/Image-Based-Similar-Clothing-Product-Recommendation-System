@@ -14,5 +14,7 @@ folder-оос `uv run python ../../scripts/<нэр>.py` гэж ажиллуул�
 | `evaluate_map.py` | | Хайлтын чанар: mAP@K, P@K, recall, hit rate, nDCG; санамсаргүй эрэмбэтэй харьцуулна (`docs/ml-pipeline.md`, үр дүн `docs/perf/map*.json`) |
 | `benchmark_models.py` | `make benchmark` | FashionCLIP, Marqo-FashionSigLIP, ResNet-50 загваруудыг офлайнаар харьцуулна: mAP, nDCG, хурд, bootstrap итгэлийн завсар (`docs/ml-comparison.md`) |
 | `evaluate_detection.py` | `make evaluate-detection` | Олон хувцастай синтетик зураг дээр YOLO detector хайлтыг хэр сайжруулдгийг хэмжинэ (`docs/ml-comparison.md`) |
+| `evaluate_single_item.py` | | Ганц бүтээгдэхүүнтэй зураг дээр YOLO хайлтад яаж нөлөөлөх, detector барааны төрлийг зөв таних эсэхийг хэмжинэ (`docs/ml-comparison.md`, үр дүн `docs/perf/single-item.json`) |
+| `evaluate_upload_check.py` | | Агуулахын зургийн шалгалтын босгыг хэмжинэ: бараа ба бараа биш зураг, каталогийн хэмжээний нөлөө (`docs/admin.md`, үр дүн `docs/perf/upload-check.json`) |
 | `measure_latency.py`, `measure_api_latency.py` | | Хайлтын query болон бүтэн endpoint-ийн хугацааг хэмжинэ |
 | `benchmark_ml.py` | | Зураг боловсруулалт болон embedding загварын хурдыг хэмжинэ |

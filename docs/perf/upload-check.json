@@ -1,0 +1,88 @@
+{
+  "config": {
+    "catalogue_size": 41885,
+    "neighbours": 5,
+    "seed": 42,
+    "target_false_alarms": 0.01,
+    "note": "dataset studio photos and drawn pictures; no warehouse phone photos"
+  },
+  "threshold": 0.7282812309265136,
+  "sets": {
+    "catalogue products": {
+      "images": 1000,
+      "flagged": 0.01,
+      "median_score": 0.8755766451358795
+    },
+    "Personal Care": {
+      "images": 500,
+      "flagged": 0.996,
+      "median_score": 0.5747219920158386
+    },
+    "Sporting Goods": {
+      "images": 25,
+      "flagged": 0.84,
+      "median_score": 0.5959682464599609
+    },
+    "drawn pictures": {
+      "images": 100,
+      "flagged": 1.0,
+      "median_score": 0.5896937251091003
+    }
+  },
+  "most_flagged_article_types": {
+    "Tshirts": {
+      "images": 172,
+      "flagged": 5
+    },
+    "Handbags": {
+      "images": 45,
+      "flagged": 2
+    },
+    "Backpacks": {
+      "images": 12,
+      "flagged": 2
+    },
+    "Watches": {
+      "images": 66,
+      "flagged": 1
+    }
+  },
+  "by_catalogue_size": {
+    "500": {
+      "products_flagged": 0.373,
+      "Personal Care flagged": 0.998,
+      "Sporting Goods flagged": 1.0,
+      "drawn pictures flagged": 1.0
+    },
+    "1000": {
+      "products_flagged": 0.25,
+      "Personal Care flagged": 0.998,
+      "Sporting Goods flagged": 1.0,
+      "drawn pictures flagged": 1.0
+    },
+    "2000": {
+      "products_flagged": 0.137,
+      "Personal Care flagged": 0.998,
+      "Sporting Goods flagged": 1.0,
+      "drawn pictures flagged": 1.0
+    },
+    "5000": {
+      "products_flagged": 0.063,
+      "Personal Care flagged": 0.998,
+      "Sporting Goods flagged": 0.96,
+      "drawn pictures flagged": 1.0
+    },
+    "10000": {
+      "products_flagged": 0.036,
+      "Personal Care flagged": 0.998,
+      "Sporting Goods flagged": 0.88,
+      "drawn pictures flagged": 1.0
+    },
+    "41885": {
+      "products_flagged": 0.01,
+      "Personal Care flagged": 0.996,
+      "Sporting Goods flagged": 0.84,
+      "drawn pictures flagged": 1.0
+    }
+  }
+}

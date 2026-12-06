@@ -1,82 +1,89 @@
-# End-to-end tests (Playwright)
+# End-to-end тест (Playwright)
 
-`apps/web/e2e`, run with `make e2e`. They drive a real browser (Chromium) against a running stack: API, web app, Postgres
-and Redis. 175 tests:
+`apps/web/e2e` folder-т байна, `make e2e`-ээр ажиллана. Тестүүд жинхэнэ browser (Chromium)-оор ажиллаж буй бүтэн stack-ийг
+шалгана: API, вэб, Postgres, Redis. Нийт 176 тест:
 
-| File | Covers |
+| Файл | Юуг шалгадаг |
 | --- | --- |
-| `visual-search.spec.ts` | a photo search shows results, match badges and a detected category; the user can override the category; words refine (hybrid) and filter chips narrow; paste, drop and a fake camera start a search; a non-image is refused; through the API a catalogue photo finds its own product first (skipped with `LOCALIZER=fake`, below) |
-| `cart.spec.ts` | size required, Bag panel and badge, adding while offline says so at once and sends nothing later, quantity stepper stopping at the stock limit, guest cart survives a reload, guest cart merges on sign-in, wishlist asks a guest to sign in |
-| `checkout.spec.ts` | checkout needs an account; an empty cart cannot be paid; address, express shipping, **demo payment to the confirmation page and the order in the account**; a repeated checkout or payment never makes a second order; another customer cannot see an order (app and API) |
-| `login.spec.ts` | a new email gets a code by email, which creates the account and asks for a name; wrong then right password, return to the page that asked for sign-in, `next` cannot leave the site, session survives a reload, sign-out clears the session and the cart |
-| `admin.spec.ts` | customers and visitors are kept out (UI and API); create a product from a photo, edit, replace the photo, stop selling and sell again; order with its payment record |
-| `admin-panel.spec.ts` | an administrator who signs in through the form lands on `/admin` (a customer on the home page, an administrator headed for `/cart` still goes there); the admin shell has no shop header or footer and a way back to the store, and works on a phone; every new admin endpoint refuses visitors and customers; **an order goes paid → shipped → delivered while the customer sees tracking and the timeline, then reviews it, a visitor sees the review, an administrator hides and republishes it, the author edits it**; only buyers can review (and only once the order is delivered); a rating shows on the card, the page and in the JSON-LD; **refunding puts the stock back** and an unpaid order can be cancelled; notes stay admin-only; the dashboard's figures, links and period; suspending and reinstating a customer (login and a live token are refused); setting stock from the inventory page |
-| `navigation.spec.ts` | the department menu (hover, one shared flyout with instant switching, solid bar, closing on New or on leaving, keyboard, phone drill-down); on a computer the bar stays, the links, logo and icons are spread evenly, the search, Bag and menu are as tall as their content under it with the page veiled and blurred, one at a time leads to category pages with breadcrumb and counts; the sidebar drills down; an unknown category is a real 404; the camera button inside the search bar starts a photo search; the search box suggests categories and remembers searches |
-| `google.spec.ts` | sign in with Google (the API's `OAUTH_MODE=fake` stand-in): a new customer lands on the page they asked for, the guest cart comes along, an existing password account is linked and its password stops working, cancelling and unverified emails end on the login page with a message, hostile `?error=` and `?next=` are harmless. Skips when the API has no Google configured |
-| `home.spec.ts` | the headline and its two ways in, the hero's photo button, the department tiles, the photo-search tile, the New arrivals shelf and the delivery lines, tiles edge to edge and 12px apart with nothing else on the page, Recently viewed appearing after a product visit |
-| `motion.spec.ts` | add to cart shows the check mark, the free-shipping progress and no leftover flying photo; Undo brings a removed line back; Delivery opens; the enlarged photo; checkout steps, card grouping and the processing overlay, then "What happens next"; the 404 page helps back into the shop; on a phone the header is logo, search, bag and menu with nothing along the bottom, the menu button becomes an X, the logo, search and bag fade out of the bar and a full page opens that closes with Escape, the search page has no logo, the menu's links lead on, the bag opens the cart with My profile under it, Saved and Sign out are on the account page; with reduced motion everything works without the flight |
-| `phone.spec.ts` | a new phone number signs up with a code and is asked for a name; the same number signs in again; a wrong code is refused; an impossible number is caught early; a phone customer adds an email, changes the number and signs out the other devices; a forgotten password is replaced with a code. **Needs the API to run with `OTP_DEV_CODE=000000 OTP_RESEND_SECONDS=0`** |
-| `profile.spec.ts` | the profile page; rename shows in the header and survives a reload; change password (wrong current refused, old password stops working); a Google account sees "Connected" and adds a password; delete account (wrong password refused, then signed out for good); the account menu leads to the profile |
-| `auth-pages.spec.ts` | the one "email or phone number" field (country picker only for a phone number, then Google), an email goes on to the password and Edit comes back, the hint after a wrong password, `/register` redirects to `/login` keeping `?next=` |
-| `a11y.spec.ts` | axe (WCAG 2.1 A/AA + best practices) on every kind of screen (including category pages, the open department menu, the photo dialog and the profile page with its dialogs, **and the whole admin area: dashboard, orders, order page, inventory, customers, a customer, reviews, and the ship and refund dialogs with their errors showing; on the storefront a delivered order page and a product page with reviews as a visitor, as the buyer with the form, and with their own review**), in light and dark, at 390 and 1440 px |
-| `order-requests.spec.ts` | a cancellation request holds the order until an administrator approves it (refund, stock back); a return is approved, received at the warehouse and refunded, with the stock returned once; a shopper stays signed in when the answer to a session refresh is lost, and when a product address without its slug redirects |
-| `order-integrity.spec.ts` | a price that changes during checkout is shown and must be accepted before paying; a pickup order is made ready without a carrier and collected, and the shelf count follows |
-| `mobile.spec.ts` | at 390 px, in English and Mongolian, no page of the shop, the account, checkout or the back office is wider than the screen; the pay button is wholly on it; a nine-digit total and very long names stay inside the dashboard (the test puts them into the API's answer). This measures width in a desktop browser; it does not replace a real phone |
-| `product-management.spec.ts` | the warehouse stops selling with one tap (the row stays in a filtered tab, the counts follow, Undo and the Space key work, a refused change is put back); price and shelf count from the list; deleting a product nobody ordered, and the explanation and "stop selling" for an ordered one; on the product page the status keeps unsaved typing and delete returns to the same filtered list; the empty photo field reads in full in both languages |
-| `dates.spec.ts` | in Mongolian, review and order dates stay Mongolian once the page runs in the browser, and no hydration error is raised (Chrome has no Mongolian date data, which jsdom and Node do not show) |
-| `keyboard.spec.ts` | skip link, visible focus, the search panel (combobox, `/` opens it, a slash typed in a field is just a slash, Escape returns focus to the magnifier), arrow keys along the nav bar, dialog focus, category toggles, form errors, reduced motion |
+| `visual-search.spec.ts` | зургаар хайхад үр дүн, төстэй байдлын тэмдэг, таньсан ангилал гарна; зургийг хулганаар тайрч дахин хайгаад бүтэн зураг руу буцна; хэрэглэгч ангиллыг сольж болно; үгээр тодруулах (hybrid) ба шүүлтүүрийн chip; paste, чирж тавих, хиймэл камераар хайлт эхэлнэ; зураг биш файлыг татгалзана; API-аар каталогийн зургаар хайхад тэр бараа эхэнд гарна (`LOCALIZER=fake` үед алгасна, доор үзнэ) |
+| `cart.spec.ts` | хэмжээ заавал сонгоно; сагсны панель ба тоо; offline үед нэмэхэд шууд хэлээд хожим илгээхгүй; тоо өөрчлөхөд үлдэгдлийн хязгаарт зогсоно; зочны сагс хуудас дахин ачаалахад үлдэж, нэвтрэхэд нэгдэнэ; зочноос «Хадгалсан бараа» нэвтрэхийг хүснэ |
+| `checkout.spec.ts` | checkout-д account хэрэгтэй; хоосон сагсаар төлөхгүй; хаяг, шуурхай хүргэлт, **туршилтын төлбөрөөс баталгаажуулах хуудас ба account дахь захиалга хүртэл**; checkout, төлбөрийг давтахад хоёр дахь захиалга үүсэхгүй; өөр хэрэглэгч захиалгыг харахгүй (вэб ба API) |
+| `login.spec.ts` | шинэ имэйл код авч account үүсгээд нэрээ оруулна; буруу, дараа нь зөв нууц үг; нэвтрэхийг шаардсан хуудас руу буцна; `next` сайтаас гадагш гаргахгүй; нэвтрэлт хуудас дахин ачаалахад үлдэнэ; гарахад session, сагс цэвэрлэгдэнэ |
+| `admin.spec.ts` | хэрэглэгч, зочин удирдлагын хэсэгт орохгүй (вэб ба API); зургаас бараа үүсгэх, засах, зураг солих, зарахаа болих, дахин зарах; захиалга ба төлбөрийн бичлэг |
+| `admin-panel.spec.ts` | админ нэвтэрмэгц `/admin` дээр очно; удирдлагын хэсэг дэлгүүрийн header, footer-гүй, дэлгүүр рүү буцах замтай, утсан дээр ажиллана; admin endpoint бүр зочин, хэрэглэгчийг татгалзана; **захиалга төлөгдсөн → илгээсэн → хүргэсэн замаар явахад хэрэглэгч илгээмжийн мэдээлэл, явцыг харна, дараа нь сэтгэгдэл бичнэ; зочин харна, админ нууж, дахин нийтэлнэ, зохиогч засна**; зөвхөн худалдан авсан, хүргэлт авсан хүн сэтгэгдэл бичнэ; үнэлгээ карт, хуудас, JSON-LD-д гарна; **төлбөр буцаахад үлдэгдэл сэргэнэ**; төлөөгүй захиалгыг цуцалж болно; тэмдэглэлийг зөвхөн админ харна; самбарын тоо, холбоос, хугацаа; хэрэглэгчийг түр хаах, сэргээх; агуулахаас үлдэгдэл тохируулах |
+| `admin-app.spec.ts` | ⌘K хайлт барааг нэрээр нь олж нээнэ, дээд талын хайлтын талбар ба `/` мөн тэр хайлтыг нээнэ; агуулахын ажилтан олон барааг нэг дор зарахаа больж, буцааж болно; утсан дээр бараа хүснэгт биш карт хэлбэрээр гарна |
+| `navigation.spec.ts` | ангиллын цэс (hover, нэг нийтлэг панель, "Шинэ" дээр эсвэл гарахад хаагдана, гар (keyboard), утсан дээр дотогш орох); компьютер дээр header үлдэж, холбоос, лого, дүрс жигд тарна; хайлт, сагс, цэс доор нь нээгдэж, бусад хэсэг бүдгэрнэ; ангиллын хуудас breadcrumb, тоотой; байхгүй ангилал жинхэнэ 404; хайлтын талбарын камер товч зургаар хайлт эхлүүлнэ; хайлт ангилал санал болгож, хайлтыг санана |
+| `google.spec.ts` | Google нэвтрэлт (API-ийн `OAUTH_MODE=fake` хувилбар): шинэ хэрэглэгч хүссэн хуудсандаа очиж, зочны сагс дагана; нууц үгтэй account холбогдож, нууц үг нь хүчингүй болно; цуцлах, баталгаажаагүй имэйл нэвтрэх хуудсанд мессежтэй дуусна; хортой `?error=`, `?next=` хор хүргэхгүй. API-д Google тохируулаагүй бол алгасна |
+| `home.spec.ts` | эхний дэлгэц гарчиг ба хоёр товчтой; анхдагчаар цайвар, Dark сонговол харанхуй; demo-ийн доор эрэлттэй барааны tab ба шинэ бараа; demo жишээ зургаар хуудсан дээрээ хайж, бодит үр дүн үзүүлнэ; өөрийн зургаар хайгаад бүтэн хайлтын хуудас руу шилжинэ; сүүлд үзсэн бараа; гарчиг хөдөлгөөний үеэр ч нуугдахгүй; reduced motion үед юу ч хөдлөхгүй; барааны карт заагч руу хазайна |
+| `motion.spec.ts` | сагсанд нэмэхэд check тэмдэг, үнэгүй хүргэлтийн явц гарч, нисдэг зураг үлдэхгүй; Undo хассан бараагаа буцаана; Хүргэлт хэсэг нээгдэнэ; томруулсан зураг; checkout-ийн алхам, картын дугаарын бүлэглэлт, төлбөр боловсруулах дэлгэц, дараа нь "Дараа нь юу болох"; 404 хуудас дэлгүүр рүү буцахад тусална; утсан дээрх header, цэс, сагс; reduced motion үед нисэлтгүй ажиллана |
+| `phone.spec.ts` | шинэ дугаар кодоор бүртгүүлж нэрээ оруулна; тэр дугаараар дахин нэвтэрнэ; буруу кодыг татгалзана; боломжгүй дугаарыг эрт барина; утсаар бүртгэсэн хэрэглэгч имэйл нэмж, дугаараа сольж, бусад төхөөрөмжөөс гарна; мартсан нууц үгийг кодоор солино. **API `OTP_DEV_CODE=000000 OTP_RESEND_SECONDS=0`-тэй ажиллах ёстой** |
+| `profile.spec.ts` | «Миний мэдээлэл» хуудас; нэр солиход header-т гарч, дахин ачаалахад үлдэнэ; нууц үг солих (буруу одоогийн нууц үгийг татгалзана, хуучин нь хүчингүй болно); Google account "Connected" гэж харагдаж нууц үг нэмнэ; account устгах |
+| `auth-pages.spec.ts` | нэг "имэйл эсвэл утасны дугаар" талбар (улсын код зөвхөн дугаарт, дараа нь Google); имэйл нууц үгийн алхам руу орж, "засах" буцаана; буруу нууц үгийн дараах сануулга; `/register` нь `?next=`-тэй `/login` руу чиглүүлнэ |
+| `language.spec.ts` | анх орсон хүн англи browser-тэй ч монголоор харна; хэл солигчоор англи сонгож болох ба санана |
+| `security.spec.ts` | дэлгүүр, нэвтэрсэн хэрэглэгчийн хуудас, удирдлагын хэсэг Content-Security-Policy нэг ч зөрчилгүй ажиллана; хуудас бүр аюулгүй байдлын header-тэй, nonce бүр шинэ; сул нууц үгийг шалтгаантай нь татгалзана |
+| `a11y.spec.ts` | бүх төрлийн дэлгэц дээр axe (WCAG 2.1 A/AA ба best practices): ангиллын хуудас, цэс, зургийн dialog, тайрах цонх, «Миний мэдээлэл», **удирдлагын хэсэг бүхэлдээ, захиалга ба сэтгэгдэлтэй барааны хуудас**; цайвар, харанхуй горимд, 390 ба 1440 px |
+| `order-requests.spec.ts` | цуцлах хүсэлт админ зөвшөөрөх хүртэл захиалгыг барина (төлбөр, үлдэгдэл буцна); буцаалтыг зөвшөөрч, агуулахад хүлээн авч, төлбөрийг буцаахад үлдэгдэл нэг л удаа сэргэнэ; session шинэчлэх хариу алдагдсан эсвэл slug-гүй барааны хаяг чиглүүлэх үед нэвтрэлт хэвээр үлдэнэ |
+| `order-integrity.spec.ts` | checkout-ийн үеэр өөрчлөгдсөн үнийг харуулж, зөвшөөрүүлсний дараа л төлүүлнэ; дэлгүүрээс авах захиалга тээвэрлэгчгүйгээр бэлэн болж, авахад үлдэгдэл дагаж өөрчлөгдөнө |
+| `mobile.spec.ts` | 390 px дээр монгол, англи хэлээр дэлгүүр, account, checkout, удирдлагын ямар ч хуудас дэлгэцээс халихгүй; төлөх товч бүтнээрээ харагдана; есөн оронтой дүн, маш урт нэр самбарт багтана. Энэ нь компьютерийн browser дээр өргөнийг хэмждэг тул жинхэнэ утсыг орлохгүй |
+| `product-management.spec.ts` | агуулах нэг товшилтоор зарахаа болих (шүүсэн tab-д мөр үлдэж, тоо шинэчлэгдэнэ, Undo ба Space ажиллана); жагсаалтаас үнэ, үлдэгдэл засах; захиалагдаагүй барааг устгах, захиалагдсанд тайлбар ба "зарахаа болих"; барааны хуудсанд төлөв солиход бичсэн зүйл үлдэнэ; зургийн хоосон талбар хоёр хэлээр бүтэн харагдана |
+| `dates.spec.ts` | монгол хэл дээр огноо browser-т ч монголоор үлдэж, hydration алдаа гарахгүй (Chrome-д монгол огнооны өгөгдөл байдаггүй) |
+| `keyboard.spec.ts` | skip link, харагдах focus, хайлтын панель (`/` нээнэ, талбар доторх `/` энгийн тэмдэгт, Escape focus-ийг буцаана), цэсэнд сумаар шилжих, dialog-ийн focus, form-ын алдаа, reduced motion |
 
-## Against your development stack
+## Хөгжүүлэлтийн stack дээр ажиллуулах
 
-The tests register their own customers, so the API must not rate limit registration, and checkout needs the offline
-payment gateway. Production-like web output is also needed (the dev server is slow and adds an overlay).
+Тестүүд хэрэглэгчээ өөрсдөө бүртгүүлдэг тул API бүртгэлийг rate limit-лэх ёсгүй. Checkout-д offline төлбөрийн gateway
+хэрэгтэй. Вэбийг production хэлбэрээр ажиллуулна (dev server удаан, дэлгэц дээр нэмэлт overlay гаргадаг).
 
 ```bash
 make infra migrate                                            # Postgres + Redis
-RATE_LIMIT_ENABLED=false PAYMENTS_MODE=offline OAUTH_MODE=fake OTP_DEV_CODE=000000 OTP_RESEND_SECONDS=0 make api   # terminal 1 (environment beats .env)
-make web-prod                                                 # terminal 2: build + serve on :3000
-make e2e                                                      # terminal 3 (ARGS="e2e/cart.spec.ts" for one file)
-make e2e-clean                                                # afterwards: remove what the tests created
+RATE_LIMIT_ENABLED=false PAYMENTS_MODE=offline OAUTH_MODE=fake OTP_DEV_CODE=000000 OTP_RESEND_SECONDS=0 make api   # 1-р терминал (орчны хувьсагч .env-ийг дарна)
+make web-prod                                                 # 2-р терминал: build хийж :3000 дээр асаана
+make e2e                                                      # 3-р терминал (нэг файл: ARGS="e2e/cart.spec.ts")
+make e2e-clean                                                # дараа нь: тестийн үүсгэсэн өгөгдлийг устгана
 ```
 
-**Warning:** on your development stack `global-setup.ts` **resets the password** of `admin@example.com` and
-`warehouse@example.com` to the e2e ones. If you use those addresses yourself, set `E2E_ADMIN_EMAIL` and
-`E2E_WAREHOUSE_EMAIL` to something else, or use the separate database below.
+**Анхааруулга:** хөгжүүлэлтийн stack дээр `global-setup.ts` нь `admin@example.com`, `warehouse@example.com`-ийн **нууц
+үгийг тестийнхээр солино**. Эдгээр хаягийг өөрөө ашигладаг бол `E2E_ADMIN_EMAIL`, `E2E_WAREHOUSE_EMAIL`-д өөр хаяг өгөх
+эсвэл доорх тусдаа өгөгдлийн санг ашиглана.
 
-This is the real catalogue and the real FashionCLIP model. `global-setup.ts` creates the e2e administrator
-(`admin@example.com`) and a warehouse worker (`warehouse@example.com`), passwords in `e2e/support/env.ts`, with the same CLI an operator uses (`make create-admin`, `make create-warehouse`). Specs use the `warehousePage` fixture (and `warehouseSession`) for products, stock and shipping, and `adminPage` for refunds, cancels, customers, the dashboard, the activity log and the CSV downloads; the warehouse board is exercised by setting a stock from it and finding the change in the log. `make e2e-clean` deletes
-`e2e-*@example.com` customers and the phone customers in `+1415555xxxx` with their orders, and the products named `E2E ...` with their photos (tests only stop
-selling most of their products; the ones in orders cannot be deleted through the API). It refuses to run when `APP_ENV=prod`.
+Энэ горимд жинхэнэ каталог, жинхэнэ FashionCLIP ажиллана. `global-setup.ts` нь e2e-ийн админ, агуулахын ажилтныг
+оператор ашигладаг тэр л CLI-ээр (`make create-admin`, `make create-warehouse`) үүсгэнэ. Нууц үг нь
+`e2e/support/env.ts`-д бий. Бараа, үлдэгдэл, илгээлтийн тестүүд `warehousePage` fixture (ба `warehouseSession`)-ийг,
+төлбөр буцаах, цуцлах, хэрэглэгч, самбар, activity log, CSV тестүүд `adminPage`-ийг ашиглана. Агуулахын самбарыг
+тэндээс үлдэгдэл тохируулаад журналаас тэр өөрчлөлтийг олж шалгана.
 
-## Hermetic (what CI does)
+`make e2e-clean` нь `e2e-*@example.com` хэрэглэгчид, `+1415555xxxx` дугаартай хэрэглэгчид, тэдний захиалга, `E2E ...`
+нэртэй бараа ба зургийг устгана. Захиалгад орсон барааг API-аар устгах боломжгүй тул тестүүд ихэнх барааг зөвхөн
+зарахаа болиулдаг. `APP_ENV=prod` үед энэ тушаал ажиллахгүй.
 
-CI has no dataset and no model download, so the job (`.github/workflows/ci.yml`, `e2e`) seeds 60 synthetic products and
-runs the API with `EMBEDDER=fake LOCALIZER=fake`:
+## CI шиг тусгаарлагдсан орчинд
+
+CI-д dataset, model байхгүй. Тиймээс `e2e` job (`.github/workflows/ci.yml`) 60 хиймэл бараа үүсгээд API-г
+`EMBEDDER=fake LOCALIZER=fake`-тэй ажиллуулна:
 
 ```bash
-# an empty database with pgvector (point DATABASE_URL at it, never at your own data), and in every terminal:
+# pgvector-той хоосон өгөгдлийн сан (DATABASE_URL-ийг түүн рүү заана, өөрийн өгөгдөл рүү хэзээ ч биш). Терминал бүрд:
 export EMBEDDER=fake LOCALIZER=fake PAYMENTS_MODE=offline OAUTH_MODE=fake OTP_DEV_CODE=000000 OTP_RESEND_SECONDS=0 RATE_LIMIT_ENABLED=false
 make migrate
-make seed-e2e ARGS="--count 60"       # drawn garments, thumbnails, embeddings from the served thumbnails
-# start the API and `make web-prod`, then
+make seed-e2e ARGS="--count 60"       # зурсан хувцас, thumbnail, thumbnail-ээс гаргасан embedding
+# API болон `make web-prod`-ийг асаагаад:
 E2E_FAKE_MODEL=1 E2E_FAKE_LOCALIZER=1 make e2e
 ```
 
-`FakeEmbedder` (`angel.ml.fake`) makes a vector from the pixels: identical images match perfectly, different ones are
-unrelated. So search "works" but means nothing, and the browser re-encodes every upload (JPEG, 1600 px) which a pixel hash
-cannot survive. Hence `E2E_FAKE_MODEL=1` skips only the UI assertion that a re-encoded photo finds its product first; the
-API test with the original bytes still runs. `APP_ENV=prod` refuses `EMBEDDER=fake` and `LOCALIZER=fake`, and the
-seeder refuses to run in prod. The failure artifacts (HTML report, traces, API and web logs) are uploaded for 7 days.
+`FakeEmbedder` (`angel.ml.fake`) pixel-үүдээс vector гаргадаг: яг ижил зураг бүрэн таарна, өөр зураг ямар ч холбоогүй
+гарна. Тиймээс хайлт "ажиллах" боловч утгагүй. Browser upload бүрийг дахин encode хийдэг (JPEG, 1600 px) тул pixel-ийн
+hash өөрчлөгдөнө. Иймд `E2E_FAKE_MODEL=1` нь дахин encode хийсэн зураг өөрийн барааг эхэнд олохыг шалгах UI
+шалгалтыг л алгасна. Эх byte-аар явдаг API тест ажиллана. `APP_ENV=prod` үед `EMBEDDER=fake`, `LOCALIZER=fake`
+хориотой, seed скрипт ч ажиллахгүй. CI унавал тайлан, trace, API ба вэбийн log-ийг 7 хоног хадгална.
 
-`FakeLocalizer` "finds" the top and bottom half of every photo and searches the top one, so a product's whole photo can
-never be matched to itself. `E2E_FAKE_LOCALIZER=1` therefore skips the test that sends a catalogue photo through the API
-(one skipped test) and the photo-search assertions at the end of the product test in `admin.spec.ts`. The API tests
-`test_a_products_own_photo_finds_it_at_rank_one` and `test_a_product_created_from_a_photo_is_found_by_visual_search`
-cover both. To run them in the browser, run the API with `LOCALIZER=whole` and leave the variable unset.
+`FakeLocalizer` зураг бүрийг дээд, доод хоёр хуваагаад дээд хэсгээр нь хайдаг тул барааны бүтэн зураг өөртэйгөө
+таарахгүй. Тиймээс `E2E_FAKE_LOCALIZER=1` үед каталогийн зургийг API-аар явуулдаг нэг тест алгасагдаж, `admin.spec.ts`
+дахь барааны тестийн төгсгөлийн зургаар хайх шалгалт хийгдэхгүй. Энэ хоёрыг `test_a_products_own_photo_finds_it_at_rank_one`,
+`test_a_product_created_from_a_photo_is_found_by_visual_search` API тестүүд шалгадаг. Browser дээр шалгах бол API-г
+`LOCALIZER=whole`-оор асааж, `E2E_FAKE_LOCALIZER`-ийг бүү заа.
 
-To run the same thing locally without touching your data, use a second database and Redis db, the fake model and other
-ports. That is how the job was validated (last: 166 passed and 1 skipped, twice in a row on a fresh database, November
-2026). The recipe, which leaves a running `make api` and `make web` alone:
+Өөрийн өгөгдөлд хүрэхгүйгээр локалдаа ажиллуулах бол тусдаа өгөгдлийн сан, Redis db, хиймэл model, өөр портууд
+ашиглана. Дараах жор ажиллаж буй `make api`, `make web`-д хүрэхгүй:
 
 ```bash
 docker exec angel-postgres-1 psql -U angel -d postgres -c "CREATE DATABASE angel_e2e"
@@ -87,35 +94,38 @@ export APP_ENV=test DATABASE_URL=postgresql+asyncpg://angel:angel@localhost:5433
   GOOGLE_REDIRECT_URI=http://localhost:3001/api/v1/auth/google/callback \
   E2E_API_URL=http://localhost:8001 E2E_BASE_URL=http://localhost:3001 E2E_FAKE_MODEL=1
 (cd apps/api && uv run alembic upgrade head && uv run python ../../scripts/seed_e2e.py --count 60 \
-  && uvicorn angel.main:create_app --factory --port 8001 --no-access-log &)       # uv run uvicorn ...
-# a copy of apps/web (so `next build` does not overwrite your dev server's .next), built against :8001:
+  && uv run uvicorn angel.main:create_app --factory --port 8001 --no-access-log &)
+# apps/web-ийн хуулбар folder дотор (`next build` таны dev server-ийн .next-ийг дарахгүйн тулд), :8001 рүү заан:
 NEXT_PUBLIC_API_URL=http://localhost:8001 API_INTERNAL_URL=http://localhost:8001 npm run build
 NEXT_PUBLIC_API_URL=http://localhost:8001 API_INTERNAL_URL=http://localhost:8001 PORT=3001 npm run start &
 (cd apps/web && npx playwright test)
 ```
 
-`GOOGLE_REDIRECT_URI` (and `WEB_BASE_URL`) must name the web origin you test against: the default points at `:3000`, and the
-Google specs then end on `/login?error=google_failed`. The tests only ever add data (customers, products named `E2E ...`),
-so start from a fresh database when you want a clean run. With a fresh database also **delete the web copy's `.next`** before
-building: Next's data cache would otherwise answer with the previous database's products (an old slug, then a redirect), and
-some specs (the activity log) find the rows of the earlier run.
+Анхаарах зүйлс:
 
-## Writing specs
+* `GOOGLE_REDIRECT_URI`, `WEB_BASE_URL` шалгаж буй вэбийн хаяг байна. Анхдагч утга `:3000` руу заадаг тул Google-ийн
+  тестүүд `/login?error=google_failed` дээр дуусна.
+* Тестүүд зөвхөн өгөгдөл нэмдэг (хэрэглэгч, `E2E ...` бараа). Цэвэр ажиллуулах бол шинэ өгөгдлийн сангаас эхэлнэ.
+* Шинэ өгөгдлийн сантай бол build хийхийн өмнө вэбийн хуулбарын `.next`-ийг **устгана**. Тэгэхгүй бол Next-ийн cache
+  өмнөх өгөгдлийн сангийн барааг буцааж (хуучин slug, дараа нь redirect), activity log-ийн зэрэг тест өмнөх ажиллалтын
+  мөрийг олно.
 
-* `fixtures.ts`: `account` (a customer made through the API), `shopperPage` / `adminPage` (a page already signed in, by
-  moving the session cookies into the browser: no slow UI sign-up), `products` (in-stock apparel), `api`.
-* `newProduct`: a product made through the admin API for this one test; it stops selling when the test ends. Use it whenever a test
-  changes stock, buys something it must be able to count, or reviews. It is filed under **Handbags**, not apparel, so that
-  the shared `products` fixture ("the newest in-stock apparel") never picks it up; the fake embedder cannot match a
-  re-encoded thumbnail to a photo it did not make the vector from, so such a product at the top of the list breaks the
-  visual-search spec.
-* Pick products with `pickProduct` so parallel tests rarely buy the last unit of the same one. Sizes differ (kids, shoes):
-  use `chooseSize`/`addToCart` rather than hard-coding "M".
-* Fixtures that must not collide use unique emails (`uniqueEmail`). Generated test images come from `support/images.ts`
-  (valid PNGs, no dependency).
-* Do not add `scroll-smooth` to a scroll-snap container (see `docs/frontend.md`, Performance).
+## Тест бичих
 
-## Not covered
+* `fixtures.ts`: `account` (API-аар үүсгэсэн хэрэглэгч), `shopperPage` / `adminPage` (session cookie-г browser-т
+  шилжүүлж, аль хэдийн нэвтэрсэн хуудас; UI-аар удаан бүртгүүлэхгүй), `products` (үлдэгдэлтэй хувцас), `api`.
+* `newProduct`: зөвхөн нэг тестэд admin API-аар үүсгэх бараа, тест дуусахад зарахаа болино. Үлдэгдэл өөрчлөх, тоолох
+  ёстой зүйл худалдаж авах, сэтгэгдэл бичих тестэд үүнийг ашиглана. Хувцас биш **Handbags** ангилалд ордог тул нийтлэг
+  `products` fixture ("үлдэгдэлтэй хамгийн шинэ хувцас") үүнийг сонгохгүй. Хиймэл embedder нь vector-ийг гаргаагүй
+  зургаа дахин encode хийсэн thumbnail-тай тааруулж чаддаггүй тул ийм бараа жагсаалтын эхэнд гарвал зургаар хайх тест
+  унана.
+* Барааг `pickProduct`-оор сонгоно. Тэгвэл зэрэг ажиллаж буй тестүүд нэг барааны сүүлийн ширхгийг авах нь ховор болно.
+  Хэмжээ өөр өөр (хүүхдийн, гутлын) тул "M"-ийг шууд бичихгүй, `chooseSize` / `addToCart` ашиглана.
+* Мөргөлдөх ёсгүй fixture давтагдашгүй имэйл ашиглана (`uniqueEmail`). Тестийн зургийг `support/images.ts` үүсгэнэ
+  (хамааралгүй, хүчинтэй PNG).
+* Scroll-snap container-д `scroll-smooth` бүү нэм ([`frontend.md`](frontend.md), Хурд хэсэг).
 
-HEIC upload (needs a HEIC file and macOS `sips`; unit-tested in `normalize-image.test.ts`), QPay (offline gateway only),
-and anything with a screen reader or a real phone.
+## Шалгаагүй зүйлс
+
+HEIC upload (HEIC файл, macOS-ийн `sips` хэрэгтэй; `normalize-image.test.ts` unit тестээр шалгадаг), QPay (зөвхөн
+offline gateway), дэлгэц уншигч (screen reader) болон жинхэнэ утас.

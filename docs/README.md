@@ -1,20 +1,49 @@
 # Баримт бичиг
 
-Эдгээр баримтууд англиар бичигдсэн. Эхлээд [`architecture.md`](architecture.md)-ийг уншина уу: бүх зүйл хаана байгаа, хүсэлт
-backend-ээр хэрхэн дамжихыг тайлбарласан.
+Төсөл хэрхэн ажилладгийг тайлбарласан баримтууд. Төслийг ажиллуулахад үндсэн [README](../README.md) хангалттай.
+Эхлээд [`architecture.md`](architecture.md)-ийг уншина уу.
+
+## Эхлэх
 
 | Баримт | Юуны тухай |
 | --- | --- |
-| [`SPEC.md`](SPEC.md) | Бүтээгдэхүүн ба техникийн шаардлага |
-| [`development.md`](development.md) | Бүх команд, тохиргоо, API дүрэм, асуудал шийдэх, CI |
-| [`architecture.md`](architecture.md) | Repository-ийн бүтэц, backend-ийн давхарга ба домэйн, frontend-ийн бүтэц, шинэ зүйлийг хаана нэмэх |
-| [`accounts.md`](accounts.md) | Утас/и-мэйлээр нэг удаагийн кодоор нэвтрэх, солих, нууц үг сэргээх, төхөөрөмжүүд |
-| [`commerce.md`](commerce.md) | Session, Google нэвтрэлт, сагс, checkout, төлбөр, захиалгын мөчлөг, сэтгэгдэл |
-| [`admin.md`](admin.md) | Админ самбар: статистик, захиалга, нөөц, хэрэглэгч, сэтгэгдэл хянах, demo өгөгдөл |
-| [`search-api.md`](search-api.md) | Зураг, текст, холимог хайлтын endpoint-ууд |
-| [`ml-pipeline.md`](ml-pipeline.md) | FashionCLIP, өгөгдөл ачаалах, embedding, векторын индекс, mAP хэмжилт |
-| [`frontend.md`](frontend.md) | Route, дизайн, хүртээмж (accessibility), хурдны үр дүн |
-| [`deploy.md`](deploy.md) | Серверт гаргах: Docker Compose + Caddy (HTTPS), `.env.prod`, анхны админ, өгөгдөл шилжүүлэх, backup, шинэчлэл |
-| [`e2e.md`](e2e.md) | End-to-end тест ба тусдаа орчинд ажиллуулах арга |
-| `openapi.json` | API-ийн OpenAPI баримт, `make openapi`-ээр үүснэ (commit хийхгүй) |
-| `perf/`, `screenshots/` | Хамгийн сүүлийн Lighthouse, mAP хэмжилтийн үр дүн; README-д орсон зургууд |
+| [`architecture.md`](architecture.md) | Төслийн зураглал: юу хаана байдаг, backend, frontend-ийн бүтэц, шинэ зүйлийг хаана нэмэх |
+| [`development.md`](development.md) | Бүх тушаал, тохиргоо, API-ийн дүрэм, асуудал шийдэх, CI |
+
+## Системийн хэсгүүд
+
+| Баримт | Юуны тухай |
+| --- | --- |
+| [`search-api.md`](search-api.md) | Зураг, текст, холимог хайлт ба барааны API |
+| [`frontend.md`](frontend.md) | Хуудсууд, загвар, хөдөлгөөн, хүртээмж, хурд, аюулгүй байдлын header |
+| [`accounts.md`](accounts.md) | Утас, имэйлээр нэвтрэх, нэг удаагийн код, имэйл, өгөгдөл хадгалах, ажилтны нэвтрэлт |
+| [`commerce.md`](commerce.md) | Session, Google нэвтрэлт, сэтгэгдэл, сагс, захиалга, төлбөр (QPay), хүргэлт |
+| [`admin.md`](admin.md) | Админ ба агуулахын ажилтны хэсэг: самбар, захиалга, үлдэгдэл, бараа, demo өгөгдөл |
+
+## ML (машин сургалт)
+
+| Баримт | Юуны тухай |
+| --- | --- |
+| [`ml-pipeline.md`](ml-pipeline.md) | FashionCLIP, датасет ачаалах, embedding, векторын index, mAP хэмжилт, YOLO |
+| [`ml-comparison.md`](ml-comparison.md) | Model-уудын харьцуулалт ба YOLO-гийн нөлөө (дипломын туршилтын хэсэг) |
+| [`perf/models.md`](perf/models.md) | Харьцуулалтын хүснэгт. `make benchmark` автоматаар үүсгэдэг тул гараар засахгүй |
+
+## Тест, сервер
+
+| Баримт | Юуны тухай |
+| --- | --- |
+| [`e2e.md`](e2e.md) | Browser дээр бүтэн урсгалыг шалгах тест |
+| [`deploy.md`](deploy.md) | Серверт байршуулах, backup, шинэчлэх |
+| [`production-checklist.md`](production-checklist.md) | Жинхэнэ захиалга авахаас өмнө бүрдүүлэх зүйлс |
+
+## Бусад
+
+| Баримт | Юуны тухай |
+| --- | --- |
+| [`SPEC.md`](SPEC.md) | Төслийн эхэнд тавьсан шаардлага ба хэрэгжилтээс зөрж буй зүйлс |
+| [`data-inventory.md`](data-inventory.md) | Апп ямар хувийн өгөгдөл хадгалдаг тухай (хуульчид өгөх) |
+| [`glossary-mn.md`](glossary-mn.md) | Монгол нэр томьёоны толь |
+| `openapi.json` | API-ийн OpenAPI баримт. `make openapi` үүсгэдэг, git-д ордоггүй |
+| `perf/`, `screenshots/` | Хурд, mAP хэмжилтийн үр дүн; README-ийн зургууд |
+
+`../README.en.md` бол үндсэн README-ийн англи хувилбар.

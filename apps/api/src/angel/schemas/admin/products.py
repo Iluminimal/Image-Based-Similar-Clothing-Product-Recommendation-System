@@ -41,12 +41,19 @@ class ProductFields(BaseModel):
     stock_quantity: StockQuantity = 0
 
 
+ConfirmUnusualPhoto = Annotated[
+    bool,
+    Field(description="Save the photo even though it looks unlike anything in the catalogue"),
+]
+
+
 class AdminProductCreateForm(ProductFields):
     """Multipart form: барааны зураг болон дэлгэрэнгүй мэдээлэл. Зургаас thumbnail-ууд болон visual
     search-д эрэмбэлэхэд хэрэглэх embedding үүсгэнэ."""
 
     file: Annotated[UploadFile, Field(description="JPEG, PNG or WebP, up to 8 MB")]
     is_active: bool = True
+    confirm_unusual_photo: ConfirmUnusualPhoto = False
 
 
 class AdminProductUpdate(BaseModel):
@@ -69,6 +76,7 @@ class AdminProductUpdate(BaseModel):
 
 class AdminProductImageForm(BaseModel):
     file: Annotated[UploadFile, Field(description="JPEG, PNG or WebP, up to 8 MB")]
+    confirm_unusual_photo: ConfirmUnusualPhoto = False
 
 
 AdminStatusFilter = Literal["all", "active", "inactive"]

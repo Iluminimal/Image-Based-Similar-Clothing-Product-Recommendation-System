@@ -2,6 +2,7 @@
 
 import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,22 +10,23 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { RatingStars } from "@/components/product/rating-stars";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useAuth } from "@/features/auth/auth-store";
 import { useFormat } from "@/i18n/use-format";
 import { useUserMessage } from "@/lib/api/use-user-message";
-import { ReviewForm } from "./review-form";
 import { REVIEW_SORTS, type Review, type ReviewPage, type ReviewSort } from "./reviews-api";
 import { useDeleteReview, useReviews } from "./use-reviews";
 
 const DAY: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
+
+// Form-ын library (react-hook-form, zod) болон dialog нь ихэнх зочинд хэрэггүй тул хэрэг болоход ачаална.
+const ReviewForm = dynamic(() => import("./review-form").then((m) => m.ReviewForm), {
+  ssr: false,
+  // Form гарч иртэл ойролцоо өндөртэй зай эзэлнэ, тиймээс доорх агуулга үсрэхгүй.
+  loading: () => <div aria-busy className="bg-muted h-80 animate-pulse rounded-xl" />,
+});
+const DeleteReviewDialog = dynamic(() => import("./delete-review-dialog").then((m) => m.DeleteReviewDialog), {
+  ssr: false,
+});
 
 /** Үнэлгээний хуваарилалт, од бүрт нэг bar, олон одтой нь түрүүнд. */
 function Distribution({ distribution, count }: { distribution: number[]; count: number }) {
@@ -55,6 +57,8 @@ function ReviewItem({ review, mine, productId }: { review: Review; mine: boolean
   const format = useFormat();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Dialog-ийг анх нээснээс хойш хадгална, ингэснээр хаагдах animation нь харагдана.
+  const [askedToDelete, setAskedToDelete] = useState(false);
   const remove = useDeleteReview(productId);
 
   if (editing) {
@@ -87,38 +91,32 @@ function ReviewItem({ review, mine, productId }: { review: Review; mine: boolean
           <Button variant="bordered" onClick={() => setEditing(true)}>
             <Pencil aria-hidden /> {t("edit")}
           </Button>
-          <Button variant="bordered" onClick={() => setDeleting(true)}>
+          <Button
+            variant="bordered"
+            onClick={() => {
+              setAskedToDelete(true);
+              setDeleting(true);
+            }}
+          >
             <Trash2 aria-hidden /> {t("delete")}
           </Button>
         </div>
       )}
-      <Dialog open={deleting} onOpenChange={setDeleting}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("deleteTitle")}</DialogTitle>
-            <DialogDescription>{t("deleteDescription")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(false)}>
-              {t("keep")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={remove.isPending}
-              onClick={() =>
-                remove.mutate(review.id, {
-                  onSuccess: () => {
-                    toast.success(t("deleted"));
-                    setDeleting(false);
-                  },
-                })
-              }
-            >
-              {t("deleteSubmit")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {askedToDelete && (
+        <DeleteReviewDialog
+          open={deleting}
+          onOpenChange={setDeleting}
+          pending={remove.isPending}
+          onConfirm={() =>
+            remove.mutate(review.id, {
+              onSuccess: () => {
+                toast.success(t("deleted"));
+                setDeleting(false);
+              },
+            })
+          }
+        />
+      )}
     </li>
   );
 }

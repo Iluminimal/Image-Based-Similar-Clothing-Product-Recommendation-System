@@ -18,9 +18,11 @@ import { useUserMessage } from "@/lib/api/use-user-message";
 import type { AdminProduct } from "./admin-api";
 import { AdminPageHeader } from "./page-header";
 import { DeleteProductsDialog } from "./product-actions";
+import { isUnusualPhoto } from "./unusual-photo";
+import { UnusualPhotoDialog } from "./unusual-photo-dialog";
 import { ProductStatus } from "./product-status";
 import { CurrentPhoto, ProductForm } from "./product-form";
-import { buildCreateForm, imageProblem, toChanges } from "./product-values";
+import { buildCreateForm, imageProblem, toChanges, type ProductPayload } from "./product-values";
 import {
   useAdminCategories,
   useAdminProduct,
@@ -54,6 +56,14 @@ export function NewProductView() {
   const router = useRouter();
   const { data: categories, error, refetch } = useAdminCategories();
   const create = useCreateProduct();
+  // API зургийг баталгаажуулахыг асуухад илгээсэн зүйлийг энд хадгална.
+  const [question, setQuestion] = useState<{ payload: ProductPayload; photo: File } | null>(null);
+
+  const save = async (payload: ProductPayload, photo: File, confirmed: boolean) => {
+    const product = await create.mutateAsync(buildCreateForm(payload, photo, confirmed));
+    toast.success(t("created"));
+    router.push(`/admin/products/${product.id}`);
+  };
 
   return (
     <div className="max-w-3xl">
@@ -68,12 +78,27 @@ export function NewProductView() {
           submitLabel={t("createProduct")}
           onSubmit={async (payload, photo) => {
             if (!photo) return;
-            const product = await create.mutateAsync(buildCreateForm(payload, photo));
-            toast.success(t("created"));
-            router.push(`/admin/products/${product.id}`);
+            try {
+              await save(payload, photo, false);
+            } catch (error) {
+              if (isUnusualPhoto(error)) setQuestion({ payload, photo });
+              throw error; // form бичсэн зүйлийг хэвээр үлдээнэ
+            }
           }}
         />
       )}
+      <UnusualPhotoDialog
+        open={question !== null}
+        pending={create.isPending}
+        onCancel={() => setQuestion(null)}
+        onConfirm={() => {
+          if (!question) return;
+          // Амжилтгүй бол шалтгааныг mutation hook харуулна.
+          void save(question.payload, question.photo, true)
+            .catch(() => {})
+            .finally(() => setQuestion(null));
+        }}
+      />
     </div>
   );
 }
@@ -93,6 +118,7 @@ export function EditProductView({ id, from }: { id: number; from?: string }) {
   const [photoError, setPhotoError] = useState<string>();
   const [photoName, setPhotoName] = useState<string>();
   const [deleting, setDeleting] = useState<AdminProduct[] | null>(null);
+  const [photoQuestion, setPhotoQuestion] = useState<File | null>(null);
   const back = listHref(from);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -115,6 +141,19 @@ export function EditProductView({ id, from }: { id: number; from?: string }) {
     );
   }
 
+  const send = async (file: File, confirmed: boolean) => {
+    try {
+      await replace.mutateAsync({ id, file, confirmed });
+      setPhotoQuestion(null);
+      toast.success(t("photoReplaced"));
+      if (fileInput.current) fileInput.current.value = "";
+      setPhotoName(undefined);
+    } catch (error) {
+      // Бусад алдааны шалтгааныг mutation hook аль хэдийн харуулсан.
+      setPhotoQuestion(isUnusualPhoto(error) ? file : null);
+    }
+  };
+
   const upload = async () => {
     const file = fileInput.current?.files?.[0];
     if (!file) {
@@ -123,15 +162,7 @@ export function EditProductView({ id, from }: { id: number; from?: string }) {
     }
     const problem = imageProblem(file);
     setPhotoError(problem ? fieldError(problem) : undefined);
-    if (problem) return;
-    try {
-      await replace.mutateAsync({ id, file });
-      toast.success(t("photoReplaced"));
-      if (fileInput.current) fileInput.current.value = "";
-      setPhotoName(undefined);
-    } catch {
-      // Алдааны шалтгааныг mutation hook аль хэдийн харуулсан.
-    }
+    if (!problem) await send(file, false);
   };
 
   return (
@@ -158,6 +189,12 @@ export function EditProductView({ id, from }: { id: number; from?: string }) {
         products={deleting && [product]}
         onClose={() => setDeleting(null)}
         onDeleted={() => router.push(back)}
+      />
+      <UnusualPhotoDialog
+        open={photoQuestion !== null}
+        pending={replace.isPending}
+        onCancel={() => setPhotoQuestion(null)}
+        onConfirm={() => photoQuestion && void send(photoQuestion, true)}
       />
 
       <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">

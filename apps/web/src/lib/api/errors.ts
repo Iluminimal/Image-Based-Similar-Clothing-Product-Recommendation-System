@@ -29,6 +29,7 @@ const TYPE = {
   forbiddenOrigin: "urn:angel:problem:forbidden-origin",
   forbidden: "urn:angel:problem:forbidden",
   invalidCategory: "urn:angel:problem:invalid-category",
+  unusualPhoto: "urn:angel:problem:unusual-photo",
   otpInvalid: "urn:angel:problem:otp-invalid",
   weakPassword: "urn:angel:problem:weak-password",
   otpExpired: "urn:angel:problem:otp-expired",
@@ -239,6 +240,8 @@ export function createUserMessage(t: ErrorTranslator) {
         return t("forbidden");
       case error.is("invalidCategory"):
         return t("invalidCategory");
+      case error.is("unusualPhoto"):
+        return t("unusualPhoto");
       case error.status === 0:
         return t("network");
       case error.type === TYPE.rateLimited || error.status === 429:

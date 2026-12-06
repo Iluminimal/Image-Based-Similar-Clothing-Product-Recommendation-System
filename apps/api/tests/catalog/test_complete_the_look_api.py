@@ -9,7 +9,7 @@ from tests.support.commerce import set_product
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("require_infra")]
 
 PRODUCTS = "/api/v1/products"
-# Seed: n % 4 -> Shirts, Tshirts (Topwear), Jeans (Bottomwear), Casual Shoes (Shoes).
+# Seed өгөгдөл: n % 4 -> Shirts, Tshirts (Topwear), Jeans (Bottomwear), Casual Shoes (Shoes).
 TOPWEAR = ("Shirts", "Tshirts")
 
 

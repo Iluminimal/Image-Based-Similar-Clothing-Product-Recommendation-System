@@ -20,7 +20,12 @@ export function useAuditText() {
     switch (entry.action) {
       case "product.create":
       case "product.delete":
-        detail = str(data.name) || null;
+        detail = [str(data.name), data.unusual_photo !== undefined && t("detail.unusualPhoto")]
+          .filter(Boolean)
+          .join(" · ") || null;
+        break;
+      case "product.image":
+        detail = data.unusual_photo !== undefined ? t("detail.unusualPhoto") : null;
         break;
       case "product.update":
         detail = Array.isArray(data.fields) ? t("detail.fields", { fields: data.fields.join(", ") }) : null;

@@ -41,7 +41,7 @@ describe.each(["admin", "warehouse"] as const)("AdminShell sidebar for the %s ro
 
     await userEvent.click(toggle);
 
-    // The same button, so keyboard focus stays on it.
+    // Мөн тэр товч тул keyboard focus дээр нь үлдэнэ.
     expect(screen.getByRole("button", { name: "Expand menu" })).toBe(toggle);
     expect(toggle).toHaveFocus();
     expect(screen.getByTestId("admin-brand")).toHaveClass("md:hidden");

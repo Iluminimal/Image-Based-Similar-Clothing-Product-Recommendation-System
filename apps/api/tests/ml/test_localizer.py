@@ -69,7 +69,7 @@ def test_padding_grows_the_box_and_stays_inside_the_image() -> None:
 
 
 def test_the_most_prominent_garment_comes_first() -> None:
-    watch = detection(0.4, 0.4, 0.5, 0.45, 0.95, "watch")  # tiny but very confident
+    watch = detection(0.4, 0.4, 0.5, 0.45, 0.95, "watch")  # жижиг боловч маш итгэлтэй
     dress = detection(0.1, 0.1, 0.9, 0.9, 0.80, "dress")
     shoe = detection(0.3, 0.8, 0.6, 0.95, 0.60, "shoe")
 

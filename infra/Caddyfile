@@ -3,5 +3,17 @@
 # Нэг origin: бүх хүсэлт web (Next.js) руу; /api/v1, /media-г web өөрөө API руу дамжуулдаг.
 {$SITE_ADDRESS} {
 	encode zstd gzip
-	reverse_proxy web:3000
+
+	# Build хийсэн JS, CSS-ийг Next өөрөө шахна (Caddy-ийн анхдагч шахалтаас жижиг гардаг).
+	handle /_next/static/* {
+		reverse_proxy web:3000
+	}
+
+	# Бусад хариуг Next шахалгүй өгч, Caddy шахна. Next хуудсыг хэсэг хэсгээр илгээхдээ хэсэг бүрийн дараа
+	# шахалтаа шинээр эхлүүлдэг тул түүний шахсан HTML 1.7 дахин орчим том гардаг.
+	handle {
+		reverse_proxy web:3000 {
+			header_up Accept-Encoding identity
+		}
+	}
 }

@@ -70,6 +70,13 @@ class Settings(BaseSettings):
     # (decompression bomb-оос хамгаална).
     max_upload_bytes: int = 8 * 1024 * 1024
     max_upload_pixels: int = 25_000_000
+    # Агуулахын ажилтны зураг каталогийн хамгийн ойр 5 бараатай энэ хэмжээнээс бага төстэй байвал
+    # баталгаажуулахыг асууна; 0 бол шалгахгүй. Утгыг FashionCLIP болон бүтэн каталог дээр хэмжсэн
+    # (docs/admin.md): жинхэнэ барааны 1%-ийг, үнэртэй ус, будгийн 99%-ийг анхааруулна.
+    photo_check_min_similarity: float = Field(default=0.728, ge=0, le=1)
+    # Үүнээс цөөн идэвхтэй бараатай бол шалгахгүй: жижиг каталогт жинхэнэ бараа ч төстэйгүй гарна
+    # (1000 бараатай үед 25%, 5000 дээр 6% нь хуурамч анхааруулга).
+    photo_check_min_catalogue: int = Field(default=5000, ge=5)
     # Клиент `limit` зааж өгөөгүй үед буцаах үр дүнгийн тоо.
     search_default_limit: int = 24
     # Hybrid хайлтад текстийн embedding-ийн жин (зургийн жин нь 1-ээс үүнийг хассантай тэнцүү).
@@ -220,6 +227,8 @@ class Settings(BaseSettings):
     refresh_token_retention_days: int = Field(default=30, ge=1)
     # Аюулгүй байдлын үйл явдлыг хэдэн хоног хадгалах вэ. Танил төхөөрөмжийг ч ийм хугацаанд санана.
     security_event_retention_days: int = Field(default=180, ge=30)
+    # Хайлтын тоон бүртгэл (`search_logs`; хэн, юу хайсныг агуулахгүй).
+    search_log_retention_days: int = Field(default=180, ge=1)
     email_sent_retention_days: int = Field(default=7, ge=1)
     email_failed_retention_days: int = Field(default=30, ge=1)
 

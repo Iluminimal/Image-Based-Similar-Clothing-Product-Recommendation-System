@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 from alembic import op
 
-# revision identifiers, used by Alembic.
+# Alembic ашигладаг revision-ий таних утгууд.
 revision: str = "e1b6c3a9d204"
 down_revision: str | Sequence[str] | None = "d7a2b9c4e815"
 branch_labels: str | Sequence[str] | None = None

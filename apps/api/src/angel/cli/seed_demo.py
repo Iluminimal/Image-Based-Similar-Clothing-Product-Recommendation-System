@@ -44,7 +44,7 @@ from angel.services.commerce.shipping import shipping_cost, zone_for
 REVIEW_CHANCE = 0.5
 FRESH_STATUSES = {0: "pending", 1: "paid", 2: "paid"}
 FRESH_STATUSES_END = 8
-DEMO_PASSWORD = "DemoPass12345"  # noqa: S105 - development only, printed by the script
+DEMO_PASSWORD = "DemoPass12345"  # noqa: S105 - зөвхөн хөгжүүлэлтэд, скрипт хэвлэдэг
 EMAIL_PREFIX = "demo-"
 EMAIL_DOMAIN = "@example.com"
 CARRIERS = {
@@ -168,7 +168,7 @@ async def seed_demo(
                 )
             )
         ).first()
-        rng = random.Random(seed)  # noqa: S311 - demo data, not security
+        rng = random.Random(seed)  # noqa: S311 - demo өгөгдөл, аюулгүй байдалд биш
         maker = _Maker(session, settings, rng, days, pool, admin)
         await maker.run(customers, orders)
     return Summary(customers, maker.orders_made, maker.reviews_made, dict(maker.statuses))

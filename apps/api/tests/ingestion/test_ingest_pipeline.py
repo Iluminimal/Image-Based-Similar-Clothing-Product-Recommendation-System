@@ -107,7 +107,7 @@ async def test_ingest_writes_products_categories_thumbnails_and_embeddings(
     assert len({r.slug for r in rows}) == 10
     assert search_hit > 0
     # 3 master (Apparel, Footwear, Accessories) + 3 sub (Shirts, Tops нь Topwear-г хуваалцана)
-    # + 4 article type.
+    # + 4 барааны төрөл.
     assert sorted(c.level for c in categories) == [1] * 3 + [2] * 3 + [3] * 4
     for product in products:
         for size in THUMBNAIL_SIZES:

@@ -107,7 +107,7 @@ async def db_engine(migrated_database_url: str) -> AsyncIterator[AsyncEngine]:
         await connection.execute(
             text(
                 "TRUNCATE users, products, categories, payment_events, "
-                "otp_challenges, email_outbox RESTART IDENTITY CASCADE"
+                "otp_challenges, email_outbox, search_logs RESTART IDENTITY CASCADE"
             )
         )
     yield engine

@@ -9,6 +9,9 @@ import { searchByImage, searchGarments } from "./search-api";
 import { useSearchStore } from "./search-store";
 import { SearchView } from "./search-view";
 
+vi.mock("./crop-photo", () => ({
+  cropPhoto: vi.fn(async () => new File(["part"], "photo.jpg", { type: "image/jpeg" })),
+}));
 vi.mock("./search-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./search-api")>()),
   searchByImage: vi.fn(),
@@ -46,6 +49,38 @@ beforeEach(() => {
 });
 
 describe("SearchView", () => {
+  it("searches again with the cropped part, and can go back to the whole photo", async () => {
+    serve(makeSearchResponse([makeProduct()]));
+    renderView();
+    pickPhoto();
+    await screen.findByText("Alma Women Blue Kurta");
+    const whole = useSearchStore.getState().image!.file;
+    act(() => useSearchStore.getState().setRefinement("blue"));
+    expect(screen.queryByRole("button", { name: "Whole photo" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Crop" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Crop and search" }));
+
+    await waitFor(() => expect(useSearchStore.getState().image!.file).not.toBe(whole));
+    // Бичсэн үг хэвээр үлдэж, шинэ зургаар хайна.
+    const part = useSearchStore.getState().image!;
+    expect(part.crop?.original).toBe(whole);
+    await waitFor(() => expect(search.mock.calls.at(-1)![0]).toBe(part.file));
+    expect(useSearchStore.getState().refinement).toBe("blue");
+
+    // Дахин тайрахад эх зургаас, өмнөх хүрээнээс эхэлнэ.
+    await userEvent.click(screen.getByRole("button", { name: "Crop" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Crop and search" }));
+    await waitFor(() => expect(useSearchStore.getState().image!.id).toBeGreaterThan(part.id));
+    expect(useSearchStore.getState().image!.crop?.original).toBe(whole);
+
+    await userEvent.click(screen.getByRole("button", { name: "Whole photo" }));
+
+    expect(useSearchStore.getState().image!.file).toBe(whole);
+    expect(useSearchStore.getState().image!.crop).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Whole photo" })).not.toBeInTheDocument();
+  });
+
   it("starts with the upload area and no request", () => {
     renderView();
     expect(screen.getByText("Drop a photo here")).toBeInTheDocument();

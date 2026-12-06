@@ -46,6 +46,17 @@ describe("SimilarRefine", () => {
     expect(similar).toHaveBeenCalledWith(9, "цэнхэр", 12, expect.anything());
   });
 
+  it("trims the words, and takes no more than the 200 characters the form allows", async () => {
+    similar.mockResolvedValue(makeSearchResponse([]));
+    renderRefine();
+    expect(screen.getByRole("textbox")).toHaveAttribute("maxlength", "200");
+
+    await refineWith("  red  ");
+
+    await waitFor(() => expect(similar).toHaveBeenCalledWith(9, "red", 12, expect.anything()));
+    expect(screen.getByRole("textbox")).toHaveValue("red");
+  });
+
   it("goes back to the original rail when the refinement is cleared", async () => {
     similar.mockResolvedValue(makeSearchResponse([makeProduct({ id: 2, name: "Blue refined item" })]));
     renderRefine();
@@ -55,6 +66,7 @@ describe("SimilarRefine", () => {
     await userEvent.click(screen.getByRole("button", { name: "Clear refinement" }));
 
     expect(await screen.findByText("Original rail item")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
   it("says so when nothing matches", async () => {

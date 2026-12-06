@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import Depends, Request, Response
+from fastapi import BackgroundTasks, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -50,6 +50,7 @@ from angel.services.admin.products import AdminProductService
 from angel.services.cache import SearchCache
 from angel.services.catalog.catalog import CatalogService
 from angel.services.catalog.search import SearchService
+from angel.services.catalog.search_log import write_search_event
 from angel.services.commerce.cart import CartOwner, CartService
 from angel.services.commerce.checkout import CheckoutService
 from angel.services.commerce.order_fulfillment import OrderFulfillmentService
@@ -121,6 +122,7 @@ def get_search_service(
     settings: SettingsDep,
     session: SessionDep,
     storage: StorageDep,
+    background: BackgroundTasks,
 ) -> SearchService:
     embedder: EmbeddingService | None = request.app.state.embedding_service
     if embedder is None or not embedder.is_loaded():
@@ -132,6 +134,7 @@ def get_search_service(
     classifier: LazyCategoryClassifier = request.app.state.classifier
     localizer: GarmentLocalizer = request.app.state.localizer
     cache: SearchCache = request.app.state.search_cache
+    sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
     return SearchService(
         session=session,
         embedder=embedder,
@@ -143,6 +146,8 @@ def get_search_service(
         default_limit=settings.search_default_limit,
         hybrid_text_weight=settings.hybrid_text_weight,
         detected_categories=settings.detected_categories,
+        # Хариуг илгээсний дараа бичнэ.
+        record=lambda event: background.add_task(write_search_event, sessions, event),
     )
 
 
@@ -168,6 +173,8 @@ def get_admin_product_service(
         currency=settings.currency,
         max_upload_pixels=settings.max_upload_pixels,
         low_stock_threshold=settings.low_stock_threshold,
+        photo_check_min_similarity=settings.photo_check_min_similarity,
+        photo_check_min_catalogue=settings.photo_check_min_catalogue,
     )
 
 

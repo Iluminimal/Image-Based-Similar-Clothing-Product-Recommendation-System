@@ -67,6 +67,12 @@
     "noFile": "No file",
     "unsaved": "Unsaved changes"
   },
+  "unusualPhoto": {
+    "title": "Check this photo",
+    "description": "This photo looks unlike anything in the catalogue. Make sure it really shows clothing, shoes, a bag or an accessory.",
+    "change": "Choose another photo",
+    "keep": "It is correct, save it"
+  },
   "productViews": {
     "allProducts": "All products",
     "newProduct": "New product",
@@ -315,7 +321,8 @@
       "notRestocked": "Stock not returned",
       "requestCancel": "Cancellation",
       "requestReturn": "Return",
-      "cancelRequestApproved": "The cancellation request was approved"
+      "cancelRequestApproved": "The cancellation request was approved",
+      "unusualPhoto": "Kept a photo flagged as unlike the catalogue"
     }
   },
   "chart": {

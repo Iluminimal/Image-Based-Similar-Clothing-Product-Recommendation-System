@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { staticSecurityHeaders } from "./src/lib/security-headers";
 
-// URL-д хэлний угтвар (/mn, /en) байхгүй. Хэлийг cookie-гоор, эхний удаа Accept-Language-аар тогтооно
+// URL-д хэлний угтвар (/mn, /en) байхгүй. Хэлийг cookie-гоор тогтооно, cookie байхгүй бол монгол хэл
 // (`src/i18n/request.ts`).
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 

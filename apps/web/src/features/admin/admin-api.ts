@@ -117,9 +117,10 @@ export const updateAdminProduct = (id: number, body: AdminProductChanges) =>
 export const deleteAdminProduct = (id: number) =>
   call<void>(browserApi().DELETE("/api/v1/admin/products/{product_id}", { params: { path: { product_id: id } } }));
 
-export const replaceAdminProductImage = (id: number, file: File) => {
+export const replaceAdminProductImage = (id: number, file: File, confirmedPhoto = false) => {
   const form = new FormData();
   form.append("file", file);
+  if (confirmedPhoto) form.append("confirm_unusual_photo", "true");
   return call(
     browserApi().PUT("/api/v1/admin/products/{product_id}/image", {
       params: { path: { product_id: id } },

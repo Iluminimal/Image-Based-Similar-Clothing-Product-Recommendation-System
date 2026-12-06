@@ -414,6 +414,11 @@ class ProductRepository:
         await self._session.refresh(product, ["created_at", "updated_at"])
         return product
 
+    async def count_searchable(self) -> int:
+        """Зургаар хайлтад гарч болох (идэвхтэй) барааны тоо."""
+        statement = select(func.count()).select_from(Product).where(Product.is_active.is_(True))
+        return int((await self._session.execute(statement)).scalar_one())
+
     async def get_embedding(self, product_id: int) -> NDArray[np.float32] | None:
         result = await self._session.execute(
             select(Product.embedding).where(Product.id == product_id, Product.is_active.is_(True))

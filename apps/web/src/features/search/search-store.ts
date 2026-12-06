@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { emptyFilters, type CatalogFilters } from "@/features/catalog/filters";
+import type { CropBox } from "./crop-box";
 
 export type PickedImage = {
   /** Шинэ зураг бүрд өөрчлөгдөнө. Query key-д ордог тул өөр зургуудын үр дүн холилдохгүй. */
@@ -7,6 +8,8 @@ export type PickedImage = {
   file: File;
   /** Preview-ийн Object URL. Зургийг солих, устгах үед revoke хийнэ. */
   previewUrl: string;
+  /** Тайрсан зураг бол эх зураг ба сонгосон хүрээ: дахин тайрах, буцаахад хэрэгтэй. */
+  crop?: { original: File; box: CropBox };
 };
 
 type SearchState = {
@@ -20,6 +23,10 @@ type SearchState = {
   /** true бол нэг хувцасны (`regionIndex`) дэлгэрэнгүй харагдац; false бол бүх хувцас нэг дор. */
   focused: boolean;
   setImage: (file: File) => void;
+  /** Одоогийн зургийг тайрсан хэсгээр нь солино. */
+  applyCrop: (cropped: File, box: CropBox) => void;
+  /** Тайрахаас өмнөх зураг руу буцна. */
+  restorePhoto: () => void;
   clearImage: () => void;
   setFilters: (filters: CatalogFilters) => void;
   setArticleType: (articleType: string | null) => void;
@@ -50,6 +57,35 @@ export const useSearchStore = create<SearchState>((set, get) => ({
       image: { id: nextId++, file, previewUrl: URL.createObjectURL(file) },
       articleType: null,
       refinement: "",
+      regionIndex: 0,
+      focused: false,
+    });
+  },
+  applyCrop: (cropped, box) => {
+    const previous = get().image;
+    if (!previous) return;
+    URL.revokeObjectURL(previous.previewUrl);
+    // Зураг өөр болсон тул олдсон хувцас, ангилал дахин тодорхойлогдоно. Бичсэн үг, шүүлтүүр хэвээр.
+    set({
+      image: {
+        id: nextId++,
+        file: cropped,
+        previewUrl: URL.createObjectURL(cropped),
+        crop: { original: previous.crop?.original ?? previous.file, box },
+      },
+      articleType: null,
+      regionIndex: 0,
+      focused: false,
+    });
+  },
+  restorePhoto: () => {
+    const previous = get().image;
+    if (!previous?.crop) return;
+    URL.revokeObjectURL(previous.previewUrl);
+    const { original } = previous.crop;
+    set({
+      image: { id: nextId++, file: original, previewUrl: URL.createObjectURL(original) },
+      articleType: null,
       regionIndex: 0,
       focused: false,
     });

@@ -217,3 +217,40 @@ test("the API refuses an upload that is not an image, whatever the browser says"
   expect(response.status()).toBe(422);
   expect((await response.json()).type).toBe("urn:angel:problem:invalid-image");
 });
+
+test("the photo can be cropped before searching, and the whole photo brought back", async ({ page, api, products }) => {
+  const { photo } = await ownPhoto(api, products);
+  const searches = await recordSearches(page);
+  await page.goto("/search");
+  await photoInput(page).setInputFiles(upload(photo));
+  await expect(results(page)).toBeVisible();
+  const preview = page.getByRole("img", { name: "Your photo" });
+  const size = () => preview.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+  const [width, height] = await size();
+  await searches.clear();
+
+  await page.getByRole("button", { name: "Crop", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Crop your photo" });
+  const shown = (await dialog.getByRole("img", { name: "Photo to crop" }).boundingBox())!;
+  const corner = (await dialog.getByRole("button", { name: "Bottom right corner" }).boundingBox())!;
+  // Баруун доод буланг зургийн өргөн, өндрийн 40%-иар дотогш хулганаар чирнэ.
+  const from = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - shown.width * 0.4, from.y - shown.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  await dialog.getByRole("button", { name: "Crop and search" }).click();
+
+  await expect(dialog).toBeHidden();
+  // Хүрээ зургийн 84%-иас эхэлдэг тул тал бүр нь эхийнхээ 44% болно.
+  await expect.poll(async () => (await size())[0]! / width!).toBeCloseTo(0.44, 1);
+  expect((await size())[1]! / height!).toBeCloseTo(0.44, 1);
+  await expect(results(page)).toBeVisible();
+  await expect.poll(async () => (await searches.all()).length).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Whole photo" }).click();
+
+  await expect.poll(size).toEqual([width, height]);
+  await expect(page.getByRole("button", { name: "Whole photo" })).toHaveCount(0);
+});
+

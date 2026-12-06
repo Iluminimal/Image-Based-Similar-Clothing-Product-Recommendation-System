@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signInAs } from "@/test/auth";
 import { json, stubApi } from "@/test/api-mock";
@@ -23,6 +24,8 @@ const categories = [
 const photo = () => new File(["pixels"], "shirt.jpg", { type: "image/jpeg" });
 
 beforeEach(() => {
+  vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.success).mockClear();
   push.mockClear();
   signInAs("warehouse");
 });
@@ -147,6 +150,78 @@ describe("NewProductView", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Create product" })).toBeEnabled());
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Name")).toHaveValue("Linen camp shirt");
+  });
+});
+
+const unusualPhoto = {
+  title: "Unusual photo",
+  status: 409,
+  type: "urn:angel:problem:unusual-photo",
+  similarity: 0.51,
+  threshold: 0.728,
+};
+
+describe("a photo that looks unlike the catalogue", () => {
+  async function submitNewProduct(handler: (confirmed: boolean) => Response) {
+    const api = stubApi({
+      "GET /api/v1/admin/categories": { body: categories },
+      "POST /api/v1/admin/products": (call) => handler(call.form?.get("confirm_unusual_photo") === "true"),
+    });
+    renderWithQuery(<NewProductView />);
+    await screen.findByLabelText("Category");
+    await userEvent.upload(screen.getByLabelText("Photo"), photo());
+    await fillRequired();
+    await userEvent.click(screen.getByRole("button", { name: "Create product" }));
+    return api;
+  }
+  const askThenCreate = (confirmed: boolean) =>
+    confirmed ? json(makeAdminProduct({ id: 43 }), 201) : json(unusualPhoto, 409);
+
+  it("asks first, without an error message, and creates the product once the worker confirms", async () => {
+    const api = await submitNewProduct(askThenCreate);
+
+    const dialog = await screen.findByRole("dialog", { name: "Check this photo" });
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "It is correct, save it" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/products/43"));
+    const sent = api.calls.filter((c) => c.method === "POST");
+    expect(sent.map((c) => c.form?.get("confirm_unusual_photo"))).toEqual([null, "true"]);
+    expect(sent[1]!.form?.get("name")).toBe("Linen camp shirt");
+  });
+
+  it("sends nothing more and keeps what was typed when another photo is wanted", async () => {
+    const api = await submitNewProduct(askThenCreate);
+
+    const dialog = await screen.findByRole("dialog", { name: "Check this photo" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Choose another photo" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.count("POST /api/v1/admin/products")).toBe(1);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Name")).toHaveValue("Linen camp shirt");
+  });
+
+  it("asks the same question when a photo is replaced", async () => {
+    const product = makeAdminProduct({ id: 7 });
+    const api = stubApi({
+      "GET /api/v1/admin/categories": { body: categories },
+      "GET /api/v1/admin/products/7": () => json(product),
+      "PUT /api/v1/admin/products/7/image": (call) =>
+        call.form?.get("confirm_unusual_photo") === "true" ? json(product) : json(unusualPhoto, 409),
+    });
+    renderWithQuery(<EditProductView id={7} />);
+    await userEvent.upload(await screen.findByLabelText("New photo"), photo());
+
+    await userEvent.click(screen.getByRole("button", { name: "Replace photo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Check this photo" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "It is correct, save it" }));
+
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith("Photo replaced. Visual search now uses the new one."));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.count("PUT /api/v1/admin/products/7/image")).toBe(2);
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
   });
 });
 
@@ -343,7 +418,7 @@ describe("EditProductView, when the product changes elsewhere", () => {
     await userEvent.clear(name);
     await userEvent.type(name, "Linen camp shirt");
 
-    // Stock is changed from another panel or tab: the product is refetched.
+    // Үлдэгдлийг өөр панель эсвэл tab-аас өөрчлөхөд барааг дахин татна.
     product = { ...product, stock_quantity: 9, on_hand: 9, updated_at: "2026-10-02T10:00:00Z" };
     await client.invalidateQueries();
 

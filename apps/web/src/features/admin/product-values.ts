@@ -99,7 +99,7 @@ export function toFormValues(product?: AdminProduct): ProductFormValues {
 }
 
 /** Create endpoint multipart form авна: зураг ба дэлгэрэнгүй; хоосон сонголтыг оруулахгүй. */
-export function buildCreateForm(payload: ProductPayload, photo: File): FormData {
+export function buildCreateForm(payload: ProductPayload, photo: File, confirmedPhoto = false): FormData {
   const form = new FormData();
   form.append("file", photo);
   form.append("name", payload.name);
@@ -112,6 +112,7 @@ export function buildCreateForm(payload: ProductPayload, photo: File): FormData 
   if (payload.season) form.append("season", payload.season);
   if (payload.usage) form.append("usage", payload.usage);
   if (payload.year !== null) form.append("year", String(payload.year));
+  if (confirmedPhoto) form.append("confirm_unusual_photo", "true");
   return form;
 }
 

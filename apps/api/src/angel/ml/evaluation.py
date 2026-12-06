@@ -24,7 +24,7 @@ async def sample_products(engine: AsyncEngine, n: int, seed: int) -> list[tuple[
                 select(Product.id, Product.source_id).where(Product.source_id.is_not(None))
             )
         ).all()
-    rng = random.Random(seed)  # noqa: S311 - sampling, not security
+    rng = random.Random(seed)  # noqa: S311 - түүвэрлэлт, аюулгүй байдалд биш
     pairs = [(i, s) for i, s in rows if s is not None]
     return rng.sample(pairs, min(n, len(pairs)))
 

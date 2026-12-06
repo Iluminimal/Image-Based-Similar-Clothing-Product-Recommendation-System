@@ -43,6 +43,13 @@ _UPLOAD: dict[int | str, dict[str, Any]] = {
     422: {"model": ProblemDetail, "description": "Invalid image or fields"},
 }
 
+_UNUSUAL_PHOTO: dict[int | str, dict[str, Any]] = {
+    409: {
+        "model": ProblemDetail,
+        "description": "The photo looks unlike the catalogue (send confirm_unusual_photo)",
+    }
+}
+
 
 @router.get("/categories", summary="Article types a product can be filed under")
 async def list_categories(_staff: StaffDep, service: AdminProductServiceDep) -> list[AdminCategory]:
@@ -70,7 +77,7 @@ async def get_product(
     status_code=status.HTTP_201_CREATED,
     summary="Create a product from a photo",
     description="Thumbnails and the visual-search embedding are computed from the photo.",
-    responses=_UPLOAD,
+    responses={**_UPLOAD, **_UNUSUAL_PHOTO},
 )
 async def create_product(
     form: Annotated[AdminProductCreateForm, Form()],
@@ -79,8 +86,16 @@ async def create_product(
     settings: SettingsDep,
 ) -> AdminProductOut:
     data = await read_image_upload(form.file, settings.max_upload_bytes)
-    fields = ProductFields.model_validate(form.model_dump(exclude={"file", "is_active"}))
-    return await service.create(data, fields, is_active=form.is_active, actor=worker)
+    fields = ProductFields.model_validate(
+        form.model_dump(exclude={"file", "is_active", "confirm_unusual_photo"})
+    )
+    return await service.create(
+        data,
+        fields,
+        is_active=form.is_active,
+        confirmed=form.confirm_unusual_photo,
+        actor=worker,
+    )
 
 
 @router.patch(
@@ -100,7 +115,7 @@ async def update_product(
 @router.put(
     "/products/{product_id}/image",
     summary="Replace a product's photo and recompute its embedding",
-    responses={**_NOT_FOUND, **_UPLOAD},
+    responses={**_NOT_FOUND, **_UPLOAD, **_UNUSUAL_PHOTO},
 )
 async def replace_image(
     product_id: int,
@@ -110,7 +125,9 @@ async def replace_image(
     settings: SettingsDep,
 ) -> AdminProductOut:
     data = await read_image_upload(form.file, settings.max_upload_bytes)
-    return await service.replace_image(product_id, data, actor=worker)
+    return await service.replace_image(
+        product_id, data, confirmed=form.confirm_unusual_photo, actor=worker
+    )
 
 
 @router.post(

@@ -107,5 +107,23 @@
     "seeAll": "See all matches",
     "none": "No close matches for this garment.",
     "back": "All garments in this photo"
+  },
+  "crop": {
+    "open": "Crop",
+    "restore": "Whole photo",
+    "title": "Crop your photo",
+    "hint": "Fit what you are looking for inside the frame. Drag the frame to move it, drag a corner to resize it.",
+    "photo": "Photo to crop",
+    "area": "Crop frame. Arrow keys move it.",
+    "corner": {
+      "nw": "Top left corner",
+      "ne": "Top right corner",
+      "sw": "Bottom left corner",
+      "se": "Bottom right corner"
+    },
+    "size": "Selected: {width}% wide, {height}% tall",
+    "cancel": "Cancel",
+    "apply": "Crop and search",
+    "failed": "The photo could not be cropped. Please try again."
   }
 }

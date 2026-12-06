@@ -121,6 +121,12 @@ test.describe("storefront", () => {
       await expect(page.getByRole("region", { name: "Results" }).getByRole("link").first()).toBeVisible();
       await settled(page);
       found.push(...(await scan(page, `${variant.viewport}/${variant.scheme}`)));
+
+      await page.getByRole("button", { name: "Crop", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Crop your photo" })).toBeVisible();
+      await settled(page);
+      found.push(...(await scan(page, `${variant.viewport}/${variant.scheme}/crop`)));
+      await page.keyboard.press("Escape");
     }
     expectNoViolations(found, "/search with results");
   });

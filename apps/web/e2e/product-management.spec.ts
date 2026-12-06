@@ -49,6 +49,8 @@ test("one tap stops selling, the row stays for undo, and the tabs count along", 
 
   // Таб солиход жагсаалт шинэчлэгдэнэ.
   await tab(page, "Not selling 1").click();
+  // Шинэ таб нээгдтэл хүлээнэ: тэр хүртэл хуучин мөр харагдсаар байдаг.
+  await expect(page).toHaveURL(/status=inactive/);
   await expect(sellSwitch(page, product.name)).not.toBeChecked();
   await tab(page, "On sale 0").click();
   await expect(page.getByText("No products found")).toBeVisible();

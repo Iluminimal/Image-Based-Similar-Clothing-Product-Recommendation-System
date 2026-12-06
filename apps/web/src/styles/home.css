@@ -5,6 +5,23 @@
  * үйлчилнэ. Хөдөлгөөнийг энд бичээгүй: бүгд `styles/effects.css`-д (`prefers-reduced-motion: no-preference`
  * дотор). Энд байгаа hover эффект зөвхөн хулганатай төхөөрөмж дээр.
  */
+/*
+ * ₮ тэмдэгтийг төхөөрөмжийн фонтоор зурна. Geist-д ₮ тусдаа файлд байдаг тул зөвхөн энэ нэг тэмдэгтийн улмаас
+ * 16 KB татагдана. Доорх фонтуудын аль нь ч олдохгүй бол Geist-ээс авна.
+ */
+@font-face {
+  font-family: "Angel Tugrik";
+  font-weight: 100 500;
+  src: local("Arial"), local("ArialMT"), local("Roboto"), local("DejaVu Sans");
+  unicode-range: U+20AE;
+}
+@font-face {
+  font-family: "Angel Tugrik";
+  font-weight: 600 900;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"), local("DejaVu Sans Bold");
+  unicode-range: U+20AE;
+}
+
 @layer components {
   .home {
     color-scheme: light;
@@ -48,7 +65,7 @@
     --home-mesh-c: rgb(0 212 255 / 0.3);
     --home-mesh-d: rgb(169 139 255 / 0.32);
     --home-purple: #6f42c1;
-    --font-home-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-home-sans: "Angel Tugrik", var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-home-sans);

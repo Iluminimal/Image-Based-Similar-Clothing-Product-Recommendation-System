@@ -21,6 +21,7 @@ from angel.core.errors import (
     PRODUCT_HAS_ORDERS_TYPE,
     PRODUCT_NOT_FOUND_TYPE,
     STOCK_BELOW_COMMITTED_TYPE,
+    UNUSUAL_PHOTO_TYPE,
     ProblemError,
 )
 from angel.core.logging import get_logger
@@ -48,6 +49,7 @@ from angel.schemas.admin.products import (
     ProductFields,
     ProductStatusCounts,
 )
+from angel.services.admin.photo_check import NEIGHBOURS, PhotoCheck, judge
 from angel.services.cache import SearchCache
 from angel.services.mappers import to_admin_product_out
 from angel.storage import Storage
@@ -97,6 +99,8 @@ class AdminProductService:
         currency: str,
         max_upload_pixels: int,
         low_stock_threshold: int = 5,
+        photo_check_min_similarity: float = 0.0,
+        photo_check_min_catalogue: int = NEIGHBOURS,
     ) -> None:
         self._session = session
         self._storage = storage
@@ -105,6 +109,8 @@ class AdminProductService:
         self._currency = currency
         self._max_pixels = max_upload_pixels
         self._low_stock = low_stock_threshold
+        self._photo_threshold = photo_check_min_similarity
+        self._photo_min_catalogue = photo_check_min_catalogue
         self._products = ProductRepository(session)
         self._categories = CategoryRepository(session)
         self._orders = OrderRepository(session)
@@ -174,13 +180,21 @@ class AdminProductService:
     # --- бичих ---
 
     async def create(
-        self, data: bytes, fields: ProductFields, *, is_active: bool, actor: User
+        self,
+        data: bytes,
+        fields: ProductFields,
+        *,
+        is_active: bool,
+        actor: User,
+        confirmed: bool = False,
     ) -> AdminProductOut:
         """Зургаас шинэ бараа: thumbnail, blur placeholder, FashionCLIP embedding-ийг upload-аас
         тооцоолно, тиймээс visual search-ээр тэр даруй олдоно."""
         async with self._session.begin():
             category = await self._leaf(fields.category_id)
         prepared = await self._prepare(data)
+        # Файл бичихээс өмнө шалгана: татгалзвал юу ч үлдэхгүй.
+        accepted = await self._check_photo(prepared, confirmed=confirmed, product_id=None)
         key = await self._store(prepared)
         try:
             async with self._session.begin():
@@ -212,7 +226,12 @@ class AdminProductService:
                     "product.create",
                     "product",
                     product.id,
-                    {"name": fields.name, "stock": fields.stock_quantity, "active": is_active},
+                    {
+                        "name": fields.name,
+                        "stock": fields.stock_quantity,
+                        "active": is_active,
+                        **accepted,
+                    },
                 )
         except Exception:
             await self._discard(key)
@@ -261,13 +280,16 @@ class AdminProductService:
         log.info("product_updated", product_id=product_id, fields=changed, actor_id=actor.id)
         return to_admin_product_out(product, self._storage, committed=committed, ordered=ordered)
 
-    async def replace_image(self, product_id: int, data: bytes, *, actor: User) -> AdminProductOut:
+    async def replace_image(
+        self, product_id: int, data: bytes, *, actor: User, confirmed: bool = False
+    ) -> AdminProductOut:
         """Шинэ зураг, шинэ embedding. Файлууд шинэ key авна, ингэвэл browser болон cache хуучин
         зургийг үргэлжлүүлэн үзүүлэхгүй."""
         async with self._session.begin():
             if await self._products.get_any(product_id) is None:
                 raise _not_found(product_id)
         prepared = await self._prepare(data)
+        accepted = await self._check_photo(prepared, confirmed=confirmed, product_id=product_id)
         key = await self._store(prepared)
         try:
             async with self._session.begin():
@@ -280,7 +302,7 @@ class AdminProductService:
                 product.embedding = prepared.embedding.tolist()
                 product.embedding_version = self._embedder.version
                 await self._products.save(product)
-                self._audit.record(actor, "product.image", "product", product_id)
+                self._audit.record(actor, "product.image", "product", product_id, accepted or None)
                 committed, ordered = await self._holds(product_id)
         except Exception:
             await self._discard(key)
@@ -406,6 +428,41 @@ class AdminProductService:
                 type_=INVALID_CATEGORY_TYPE,
             )
         return leaves[0]
+
+    async def _check_photo(
+        self, prepared: PreparedImage, *, confirmed: bool, product_id: int | None
+    ) -> dict[str, float]:
+        """Барааны зурагтай төстэй биш бол баталгаажуулаагүй үед татгалзана. Баталгаажуулсан бол
+        үйлдлийн журналд нэмж бичих талбарыг буцаана (бусад үед хоосон)."""
+        check = await self._judge_photo(prepared.embedding, product_id)
+        if check is None or not check.unusual:
+            return {}
+        similarity = round(check.similarity, 3)
+        log.info("photo_check_flagged", similarity=similarity, confirmed=confirmed)
+        if not confirmed:
+            raise ProblemError(
+                HTTPStatus.CONFLICT,
+                "Зураг барааны зурагтай төстэй биш байна",
+                "Каталогт үүнтэй төстэй бараа бараг алга. Хувцас, гутал, цүнх эсвэл аксессуарын "
+                "зөв зураг мөн бол баталгаажуулж хадгална уу.",
+                type_=UNUSUAL_PHOTO_TYPE,
+                extensions={"similarity": similarity, "threshold": check.threshold},
+            )
+        return {"unusual_photo": similarity}
+
+    async def _judge_photo(
+        self, embedding: NDArray[np.float32], product_id: int | None
+    ) -> PhotoCheck | None:
+        if self._photo_threshold <= 0:
+            return None
+        async with self._session.begin():
+            if await self._products.count_searchable() < self._photo_min_catalogue:
+                return None
+            # Зураг солиход тухайн барааны хуучин зургийг харьцуулалтад оруулахгүй.
+            hits = await self._products.search_similar(
+                embedding, limit=NEIGHBOURS, exclude_id=product_id
+            )
+        return judge([hit.similarity for hit in hits], self._photo_threshold)
 
     async def _prepare(self, data: bytes) -> PreparedImage:
         try:

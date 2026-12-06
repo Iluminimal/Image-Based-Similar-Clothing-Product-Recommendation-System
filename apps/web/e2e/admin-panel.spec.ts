@@ -437,7 +437,7 @@ test.describe("running the shop", () => {
     await stock.fill("3");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect.poll(() => stockOf(api, admin, product.id)).toBe(3);
-    // The storefront says only a few are left, without the exact number.
+    // Дэлгүүр яг тоог хэлэхгүй, зөвхөн цөөн үлдсэнийг хэлнэ.
     const few = await (await api.get(`${API_URL}/api/v1/products/${product.id}`)).json();
     expect(few.low_stock).toBe(true);
 

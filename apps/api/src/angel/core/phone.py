@@ -6,7 +6,7 @@ from phonenumbers import NumberParseException, PhoneNumberFormat
 
 
 class InvalidPhoneError(ValueError):
-    """The text is not a phone number that can receive an SMS."""
+    """Бичвэр SMS хүлээж авах утасны дугаар биш."""
 
 
 def normalize_phone(raw: str, default_region: str) -> str:

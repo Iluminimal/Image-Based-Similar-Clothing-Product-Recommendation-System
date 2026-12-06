@@ -1,17 +1,12 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Wand2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
-import "@/lib/zod-jitless";
-import { z } from "zod";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useFieldError } from "@/i18n/use-field-error";
 
-const schema = z.object({ text: z.string().trim().max(200, "max200") });
-type Values = z.infer<typeof schema>;
+const MAX_LENGTH = 200;
 
 type Props = {
   /** Үр дүнд одоо хэрэглэгдэж буй нарийсгалт. */
@@ -21,21 +16,30 @@ type Props = {
 
 /**
  * "Like this but in blue": зурагт үг нэмнэ (hybrid search). Хоосон текст зөвхөн зургийн хайлт руу
- * буцна.
+ * буцна. Ганц талбартай тул form-ын library ашиглахгүй: энэ хайрцаг барааны хуудсанд гардаг бөгөөд
+ * тэр хуудсыг хөнгөн байлгах хэрэгтэй.
  */
 export function RefineForm({ applied, onSubmit }: Props) {
   const t = useTranslations("search.refine");
-  const fieldError = useFieldError();
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), values: { text: applied } });
+  const [draft, setDraft] = useState(applied);
+  // Гаднаас `applied` солигдвол талбар түүнийг дагана.
+  const [followed, setFollowed] = useState(applied);
+  if (followed !== applied) {
+    setFollowed(applied);
+    setDraft(applied);
+  }
+
+  function send(text: string) {
+    setDraft(text);
+    onSubmit(text);
+  }
 
   return (
     <form
-      onSubmit={handleSubmit(({ text }) => onSubmit(text))}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send(draft.trim());
+      }}
       className="space-y-2"
       aria-label={t("label")}
     >
@@ -46,22 +50,20 @@ export function RefineForm({ applied, onSubmit }: Props) {
         <div className="relative flex-1">
           <Input
             id="refine"
+            name="text"
             autoComplete="off"
             enterKeyHint="search"
             placeholder={t("placeholder")}
-            aria-invalid={Boolean(errors.text)}
-            aria-describedby={errors.text ? "refine-error" : undefined}
+            maxLength={MAX_LENGTH}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
             className="h-10 rounded-xl pr-9"
-            {...register("text")}
           />
           {applied && (
             <button
               type="button"
               aria-label={t("clear")}
-              onClick={() => {
-                reset({ text: "" });
-                onSubmit("");
-              }}
+              onClick={() => send("")}
               className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 grid size-6 -translate-y-1/2 place-items-center rounded-full"
             >
               <X className="size-4" />
@@ -72,11 +74,6 @@ export function RefineForm({ applied, onSubmit }: Props) {
           <Wand2 /> {t("submit")}
         </Button>
       </div>
-      {errors.text && (
-        <p id="refine-error" role="alert" className="text-destructive type-fine">
-          {fieldError(errors.text.message)}
-        </p>
-      )}
     </form>
   );
 }

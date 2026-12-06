@@ -16,7 +16,7 @@ from angel.models.user import ROLE_ADMIN, ROLE_CUSTOMER, ROLE_WAREHOUSE
 from angel.schemas.accounts.auth import FullName, Password
 from angel.services.admin.users import provision_staff, reset_two_factor, set_role
 
-PASSWORD_ENV = "ADMIN_PASSWORD"  # noqa: S105 - the variable's name, not a secret
+PASSWORD_ENV = "ADMIN_PASSWORD"  # noqa: S105 - хувьсагчийн нэр, нууц биш
 
 
 def build_parser() -> argparse.ArgumentParser:

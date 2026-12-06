@@ -30,7 +30,7 @@ def test_like_patterns_treat_wildcards_literally() -> None:
 
 
 def middleware() -> BodySizeLimitMiddleware:
-    app: ASGIApp = None  # type: ignore[assignment]  # never called
+    app: ASGIApp = None  # type: ignore[assignment]  # дуудагдахгүй
     return BodySizeLimitMiddleware(app, max_file_bytes=1024, api_prefix="/api/v1")
 
 

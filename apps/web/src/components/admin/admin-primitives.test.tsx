@@ -30,10 +30,10 @@ function narrowScreen() {
 
 describe("monotonePath", () => {
   it("never dips below a flat stretch (no overshoot between zero days)", () => {
-    // x = 0, 25, 50, 75, 100; y: the baseline (value 0) is 30, the peak is 2.
+    // x = 0, 25, 50, 75, 100; y: суурь шугам (утга 0) 30, оргил 2.
     const points = [[0, 30], [25, 30], [50, 2], [75, 30], [100, 30]] as const;
     const ys = [...monotonePath(points).matchAll(/C[\d.]+ ([\d.]+), [\d.]+ ([\d.]+),/g)].flatMap((m) => [Number(m[1]), Number(m[2])]);
-    expect(Math.max(...ys)).toBeLessThanOrEqual(30); // the baseline (value 0)
+    expect(Math.max(...ys)).toBeLessThanOrEqual(30); // суурь шугам (утга 0)
   });
 
   it("handles one point and no points", () => {

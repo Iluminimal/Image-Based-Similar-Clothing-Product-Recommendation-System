@@ -185,3 +185,22 @@ async def test_finished_emails_are_dropped_and_waiting_ones_are_never(
         assert await count(db_engine, "email_outbox", "status = 'sent'") == 1
         assert await count(db_engine, "email_outbox", "status = 'failed'") == 1
         assert await count(db_engine, "email_outbox", "status = 'pending'") == 1
+
+
+async def test_search_counts_are_kept_for_half_a_year(
+    api_factory: ApiFactory, db_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(housekeeping, "BATCH", 2)
+    async with api_factory(seed_count=0) as api:
+        for days in (181, 400, 200, 179, 0):
+            await execute(
+                db_engine,
+                "INSERT INTO search_logs (kind, results, duration_ms, cached, created_at) VALUES "
+                "('text', 1, 1.0, false, now() - make_interval(days => :days))",
+                days=days,
+            )
+
+        removed = await run(api)
+
+        assert removed["search_logs"] == 3
+        assert await count(db_engine, "search_logs") == 2

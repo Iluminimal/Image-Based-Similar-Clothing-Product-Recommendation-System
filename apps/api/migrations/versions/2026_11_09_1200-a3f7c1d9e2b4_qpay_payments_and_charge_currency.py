@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-# revision identifiers, used by Alembic.
+# Alembic ашигладаг revision-ий таних утгууд.
 revision: str = "a3f7c1d9e2b4"
 down_revision: str | Sequence[str] | None = "e5b2c8a41d07"
 branch_labels: str | Sequence[str] | None = None

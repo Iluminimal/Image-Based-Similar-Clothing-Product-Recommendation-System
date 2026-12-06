@@ -202,7 +202,7 @@ export function LiveSearch({ samples }: { samples: DemoSample[] }) {
           >
             {previewUrl ? (
               <div className="relative inline-block max-h-full max-w-full">
-                {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL, next/image cannot optimise it */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL тул next/image боловсруулж чадахгүй */}
                 <img
                   src={previewUrl}
                   alt=""

@@ -2089,6 +2089,12 @@ export interface components {
             /** Category Id */
             category_id: number;
             /**
+             * Confirm Unusual Photo
+             * @description Save the photo even though it looks unlike anything in the catalogue
+             * @default false
+             */
+            confirm_unusual_photo: boolean;
+            /**
              * File
              * @description JPEG, PNG or WebP, up to 8 MB
              */
@@ -2124,6 +2130,12 @@ export interface components {
         };
         /** AdminProductImageForm */
         AdminProductImageForm: {
+            /**
+             * Confirm Unusual Photo
+             * @description Save the photo even though it looks unlike anything in the catalogue
+             * @default false
+             */
+            confirm_unusual_photo: boolean;
             /**
              * File
              * @description JPEG, PNG or WebP, up to 8 MB
@@ -5756,6 +5768,15 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description The photo looks unlike the catalogue (send confirm_unusual_photo) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description Image larger than the upload limit */
             413: {
                 headers: {
@@ -6184,6 +6205,15 @@ export interface operations {
             };
             /** @description No such product */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The photo looks unlike the catalogue (send confirm_unusual_photo) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

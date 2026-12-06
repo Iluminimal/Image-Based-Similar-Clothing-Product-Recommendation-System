@@ -1,1 +1,1 @@
-"""Angel API."""
+"""Angel-ийн API."""

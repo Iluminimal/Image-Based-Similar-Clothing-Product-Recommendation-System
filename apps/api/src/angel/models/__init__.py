@@ -12,6 +12,7 @@ from angel.models.order import (
 from angel.models.outbox import OutboxEmail
 from angel.models.product import Product
 from angel.models.review import Review
+from angel.models.search_log import SearchLog
 from angel.models.security import SecurityEvent
 from angel.models.user import Address, OAuthIdentity, OtpChallenge, RefreshToken, User
 
@@ -32,6 +33,7 @@ __all__ = [
     "Product",
     "RefreshToken",
     "Review",
+    "SearchLog",
     "SecurityEvent",
     "StaffAuditLog",
     "User",

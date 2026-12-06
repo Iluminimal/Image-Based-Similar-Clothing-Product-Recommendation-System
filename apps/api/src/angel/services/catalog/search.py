@@ -37,6 +37,7 @@ from angel.schemas.catalog.search import (
 from angel.services.cache import SearchCache
 from angel.services.catalog.catalog import CatalogService
 from angel.services.catalog.query_parser import Vocabulary, apply_parsed, parse_search_text
+from angel.services.catalog.search_log import RecordSearch, SearchEvent
 from angel.services.mappers import to_product_out
 from angel.storage import Storage
 
@@ -115,6 +116,7 @@ class SearchService:
         default_limit: int,
         hybrid_text_weight: float,
         detected_categories: int,
+        record: RecordSearch,
     ) -> None:
         self._session = session
         self._embedder = embedder
@@ -126,6 +128,7 @@ class SearchService:
         self._default_limit = default_limit
         self._hybrid_text_weight = hybrid_text_weight
         self._detected = detected_categories
+        self._record = record
 
     async def search_by_image(
         self, data: bytes, filters: SearchFilters, limit: int | None, *, region: int = 0
@@ -169,6 +172,8 @@ class SearchService:
             )
         total_ms = _ms(started)
         log.info("search", kind="garments", garments=len(garments), total_ms=total_ms, cached=False)
+        found = sum(len(garment.results) for garment in garments)
+        self._record(SearchEvent("garments", found, total_ms, cached=False))
         return GarmentSearchResponse(
             garments=garments,
             timings=SearchTimings(
@@ -258,9 +263,17 @@ class SearchService:
         weight = self._hybrid_text_weight if text_weight is None else text_weight
         refinement = (parsed.text, weight) if parsed.text else None
         cached = await self._cache.get_similar(product_id, parsed.filters, limit, refinement)
+        # Үггүй "төстэй бараа" нь барааны хуудас нээхэд өөрөө гардаг мөр тул хайлтад тооцохгүй.
+        searched = query is not None
         if cached is not None:
             return self._respond(
-                "similar", started, cached, 0.0, cached=True, applied=parsed.applied
+                "similar",
+                started,
+                cached,
+                0.0,
+                cached=True,
+                applied=parsed.applied,
+                searched=searched,
             )
 
         db_started = time.perf_counter()
@@ -273,7 +286,13 @@ class SearchService:
         hits = self._to_hits(found)
         await self._cache.set_similar(product_id, parsed.filters, limit, hits, refinement)
         return self._respond(
-            "similar", started, hits, db_ms, embed_ms=embed_ms, applied=parsed.applied
+            "similar",
+            started,
+            hits,
+            db_ms,
+            embed_ms=embed_ms,
+            applied=parsed.applied,
+            searched=searched,
         )
 
     # --- алхмууд ---
@@ -424,11 +443,14 @@ class SearchService:
         embed_ms: float | None = None,
         cached: bool = False,
         applied: list[AppliedFilter] | None = None,
+        searched: bool = True,
     ) -> SearchResponse:
         total_ms = _ms(started)
         # Зураг, хайлтын текст, хэрэглэгчийн өгөгдлийг log-д хэзээ ч бичихгүй. Зөвхөн ачааллыг
         # харахад хэрэгтэй мэдээллийг бичнэ.
         log.info("search", kind=kind, results=len(hits), total_ms=total_ms, cached=cached)
+        if searched:
+            self._record(SearchEvent(kind, len(hits), total_ms, cached=cached))
         return SearchResponse(
             results=hits,
             detected=upload.detected if upload else [],

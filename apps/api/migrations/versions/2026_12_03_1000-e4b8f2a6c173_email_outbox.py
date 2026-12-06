@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-# revision identifiers, used by Alembic.
+# Alembic ашигладаг revision-ий таних утгууд.
 revision: str = "e4b8f2a6c173"
 down_revision: str | Sequence[str] | None = "d7a1c4e9b258"
 branch_labels: str | Sequence[str] | None = None

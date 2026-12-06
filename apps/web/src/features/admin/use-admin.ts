@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/auth-store";
 import { isStaffRole } from "@/features/auth/roles";
+import { isUnusualPhoto } from "./unusual-photo";
 import { useUserMessage } from "@/lib/api/use-user-message";
 import { queryKeys } from "@/lib/query-keys";
 import { runLimited, tally } from "./bulk";
@@ -114,13 +115,18 @@ export function useAdminOrder(number: string) {
   });
 }
 
-/** Mutation алдааг өөрөө toast-оор харуулдаг тул дуудсан код зөвхөн амжилтыг боловсруулна. */
+/**
+ * Mutation алдааг өөрөө toast-оор харуулдаг тул дуудсан код зөвхөн амжилтыг боловсруулна. Зургийг
+ * баталгаажуулах асуулт алдаа биш: түүнийг дуудсан дэлгэц цонхоор асууна.
+ */
 function useProductMutation<V, R>(mutationFn: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient();
   const userMessage = useUserMessage();
   return useMutation({
     mutationFn,
-    onError: (error) => toast.error(userMessage(error)),
+    onError: (error) => {
+      if (!isUnusualPhoto(error)) toast.error(userMessage(error));
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.products }),
@@ -137,7 +143,9 @@ export const useUpdateProduct = () =>
   );
 
 export const useReplaceProductImage = () =>
-  useProductMutation(({ id, file }: { id: number; file: File }) => replaceAdminProductImage(id, file));
+  useProductMutation(({ id, file, confirmed }: { id: number; file: File; confirmed?: boolean }) =>
+    replaceAdminProductImage(id, file, confirmed),
+  );
 
 /**
  * Олон барааны төлвийг нэг дор солино: одоо байгаа endpoint-ыг нэг зэрэг 4-өөр нь дуудна. Амжилттай солигдсон

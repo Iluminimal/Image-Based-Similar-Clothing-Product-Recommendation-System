@@ -63,6 +63,24 @@ describe("ActivityLog", () => {
     expect(api.calls[0]?.search).toBe("?page=1&page_size=25");
   });
 
+  it("says when a worker kept a photo that was flagged as unlike the catalogue", async () => {
+    stubApi({
+      "GET /api/v1/admin/audit": respond(
+        page([
+          entry({ action: "product.create", data: { name: "Perfume", unusual_photo: 0.51 } }),
+          entry({ id: 2, action: "product.image", data: { unusual_photo: 0.6 } }),
+          entry({ id: 3, action: "product.image", data: {} }),
+        ]),
+      ),
+    });
+    renderWithQuery(<ActivityLog params={ALL} />);
+
+    const rows = within(await screen.findByRole("table")).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Perfume · Kept a photo flagged as unlike the catalogue");
+    expect(rows[1]).toHaveTextContent("Kept a photo flagged as unlike the catalogue");
+    expect(rows[2]).not.toHaveTextContent("flagged");
+  });
+
   it("filters from the URL, and links a name or an action to the same filter", async () => {
     const api = stubApi({ "GET /api/v1/admin/audit": respond(page([entry()])) });
     renderWithQuery(<ActivityLog params={{ entity: "product", actor: 0, action: "", page: 2 }} />);

@@ -7,7 +7,7 @@
 Устах зүйл:
 - бусад бүх хэрэглэгч (e2e, demo, `deleted-*`)
 - БҮХ захиалга, сэтгэгдэл (үлдэх хэрэглэгчийнх ч мөн)
-- зочны сагс, security event, staff audit log
+- зочны сагс, security event, staff audit log, хайлтын бүртгэл
 - гараар нэмсэн бараа (`source_id IS NULL`, `products/admin/...` зурагтай) болон зургийн файл нь
 
 Дараа нь захиалгад эзлэгдсэн stock-ийг буцааж, үнэлгээг дахин бодно.
@@ -49,7 +49,7 @@ RESTOCK = f"""
         WHERE {HOLDS_STOCK}
         GROUP BY oi.product_id
     ) t WHERE p.id = t.product_id
-"""  # noqa: S608 - HOLDS_STOCK is a constant, not user input
+"""  # noqa: S608 - HOLDS_STOCK тогтмол, хэрэглэгчийн оролт биш
 
 COUNTS = {
     "users": "SELECT COUNT(*) FROM users WHERE NOT COALESCE(lower(email) = ANY(:keep), false)",
@@ -59,6 +59,7 @@ COUNTS = {
     "WHERE u.id IS NULL OR NOT COALESCE(lower(u.email) = ANY(:keep), false)",
     "security_events": "SELECT COUNT(*) FROM security_events",
     "staff_audit_log": "SELECT COUNT(*) FROM staff_audit_log",
+    "search_logs": "SELECT COUNT(*) FROM search_logs",
     "test_products": f"SELECT COUNT(*) FROM products WHERE {TEST_PRODUCTS}",  # noqa: S608
 }
 
@@ -100,6 +101,7 @@ async def _delete(connection: AsyncConnection, keep: list[str]) -> None:
     await connection.execute(text("DELETE FROM otp_challenges"))
     await connection.execute(text("DELETE FROM email_outbox"))
     await connection.execute(text("DELETE FROM staff_audit_log"))
+    await connection.execute(text("DELETE FROM search_logs"))
     # 4) Туршилтын бараа (cascade: сагс, хүссэн жагсаалт, сэтгэгдэл).
     await connection.execute(text(f"DELETE FROM products WHERE {TEST_PRODUCTS}"))  # noqa: S608
     # 5) Устсан сэтгэгдлийн дараа үнэлгээг дахин бодно.

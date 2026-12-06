@@ -159,7 +159,7 @@ def _rate_for(settings: Settings, name: LimitName) -> Rate:
 
 
 def rate_limit(name: LimitName) -> Callable[[Request, Response], Awaitable[None]]:
-    """FastAPI dependency: `dependencies=[Depends(rate_limit("image"))]`."""
+    """FastAPI dependency. Хэрэглээ: `dependencies=[Depends(rate_limit("image"))]`."""
 
     async def dependency(request: Request, response: Response) -> None:
         settings: Settings = request.app.state.settings

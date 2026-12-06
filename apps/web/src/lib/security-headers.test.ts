@@ -32,7 +32,7 @@ describe("buildCsp", () => {
     expect(prod["default-src"]).toEqual(["'self'"]);
     expect(prod["connect-src"]).toEqual(["'self'"]);
     expect(prod["img-src"]).toEqual(expect.arrayContaining(["'self'", "data:", "blob:", "https:"]));
-    expect(prod["media-src"]).toEqual(["'self'", "blob:"]); // camera preview
+    expect(prod["media-src"]).toEqual(["'self'", "blob:"]); // камерын харагдац
     expect(prod["worker-src"]).toEqual(["'self'", "blob:"]);
   });
 

@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { BarCurtain } from "@/components/layout/bar-curtain";
 import { CardTilt } from "@/components/motion/card-tilt";
 import { LocaleBanner } from "@/components/layout/locale-banner";
@@ -9,6 +9,7 @@ import { ShopChrome } from "@/components/layout/shop-chrome";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { ThemeScript } from "@/components/theme/theme-script";
+import { shopMessages } from "@/i18n/client-messages";
 import { HTML_LANG, OG_LOCALE, type Locale } from "@/i18n/config";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { Providers } from "./providers";
@@ -33,7 +34,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [locale, t, requestHeaders] = await Promise.all([getLocale(), getTranslations("layout"), headers()]);
+  const [locale, t, messages, requestHeaders] = await Promise.all([
+    getLocale(),
+    getTranslations("layout"),
+    getMessages(),
+    headers(),
+  ]);
   // CSP nonce (src/proxy.ts): inline theme script-ийг зөвшөөрөгдсөн болгоно.
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
   return (
@@ -56,7 +62,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <BarCurtain />
         <CardTilt />
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={shopMessages(messages)}>
           <Providers>
             <ShopChrome banner={<LocaleBanner />} header={<SiteHeader />} footer={<SiteFooter />}>
               {children}

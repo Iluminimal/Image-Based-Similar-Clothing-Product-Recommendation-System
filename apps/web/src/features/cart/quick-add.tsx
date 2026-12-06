@@ -2,16 +2,18 @@
 
 import { Loader2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { flyToBag } from "@/components/motion/fly-to-bag";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useIsStaff } from "@/features/auth/use-role";
 import type { Product } from "@/features/catalog/product";
-import { SizeSelector } from "@/features/catalog/size-selector";
 import { sizesFor } from "@/features/catalog/sizes";
 import { cn } from "@/lib/utils";
 import { useBagPanel } from "./cart-ui-store";
 import { useAddToCart } from "./use-cart";
+
+// Popover library болон хэмжээ сонгогчийг хуудас нээхэд биш, товчийг анх дарахад ачаална.
+const loadSizes = () => import("./quick-add-sizes");
+const QuickAddSizes = lazy(() => loadSizes().then((m) => ({ default: m.QuickAddSizes })));
 
 /**
  * Картаас шууд сагсанд нэмэх: хэмжээгүй бараа нэг товшилтоор нэмэгдэнэ. Хэмжээтэй бол хэмжээний жижиг цонх
@@ -26,6 +28,7 @@ export function QuickAdd({ product, className }: { product: Product; className?:
   const openBag = useBagPanel((state) => state.setOpen);
   const setAdded = useBagPanel((state) => state.setAdded);
   const [open, setOpen] = useState(false);
+  const [requested, setRequested] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const sizes = sizesFor(product);
   if (isStaff || !product.in_stock) return null;
@@ -44,13 +47,17 @@ export function QuickAdd({ product, className }: { product: Product; className?:
     );
   };
 
-  const button = (
+  const button = (onClick?: () => void) => (
     <button
       ref={trigger}
       type="button"
       aria-label={t("open", { name: product.name })}
+      aria-haspopup={sizes ? "dialog" : undefined}
       disabled={add.isPending}
-      onClick={sizes ? undefined : () => submit("")}
+      onClick={onClick}
+      // Хулгана ойртох эсвэл focus очих үед урьдчилан ачаалж эхэлнэ. Ингэснээр дарахад хүлээлгэхгүй.
+      onPointerEnter={sizes ? () => void loadSizes() : undefined}
+      onFocus={sizes ? () => void loadSizes() : undefined}
       className={cn(
         "bg-background/90 text-foreground hover:bg-background focus-visible:ring-ring/50 grid size-10 place-items-center rounded-full shadow-sm backdrop-blur outline-none transition-[opacity,background-color] focus-visible:ring-3 disabled:opacity-60",
         // Hover дэмждэг төхөөрөмж дээр карт дээр очих эсвэл focus авахад харагдана; утсан дээр үргэлж
@@ -63,18 +70,23 @@ export function QuickAdd({ product, className }: { product: Product; className?:
     </button>
   );
 
-  if (!sizes) return button;
+  if (!sizes) return button(() => submit(""));
+  const first = button(() => {
+    setRequested(true);
+    setOpen(true);
+  });
+  if (!requested) return first;
+  // Ачаалж дуустал ижил товч хэвээр харагдана, тиймээс анивчихгүй.
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{button}</PopoverTrigger>
-      <PopoverContent align="end" side="top" className="w-auto max-w-[min(20rem,calc(100vw-2rem))] gap-0 p-4">
-        <SizeSelector
-          label={t("chooseSize", { name: product.name })}
-          sizes={sizes.sizes}
-          value={null}
-          onChange={submit}
-        />
-      </PopoverContent>
-    </Popover>
+    <Suspense fallback={first}>
+      <QuickAddSizes
+        open={open}
+        onOpenChange={setOpen}
+        trigger={button()}
+        label={t("chooseSize", { name: product.name })}
+        sizes={sizes.sizes}
+        onChoose={submit}
+      />
+    </Suspense>
   );
 }

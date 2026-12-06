@@ -57,7 +57,7 @@ def generate_price_and_stock(
     """`(price_cents, stock_quantity)` буцаана. Үнэ бага нэгжээр (төгрөг x 100) ба `…900 ₮`-өөр
     төгсөнө (жишээ нь 84,900 ₮); бүтээгдэхүүний ~8% дууссан."""
     digest = hashlib.sha256(f"{seed}:{source_id}".encode()).digest()
-    rng = random.Random(int.from_bytes(digest[:8], "big"))  # noqa: S311 - not security related
+    rng = random.Random(int.from_bytes(digest[:8], "big"))  # noqa: S311 - аюулгүй байдалтай холбоогүй
     base = base_price_dollars(article_type, sub_category, master_category)
     factor = min(3.0, max(0.4, math.exp(rng.gauss(0.0, 0.35))))
     dollars = max(5, round(base * factor))

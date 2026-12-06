@@ -102,7 +102,7 @@ class SessionOut(BaseModel):
     token хариуны body-д хэзээ ч орохгүй, зөвхөн httpOnly cookie-ээр очно."""
 
     access_token: str
-    token_type: Literal["bearer"] = "bearer"  # noqa: S105 - OAuth scheme name
+    token_type: Literal["bearer"] = "bearer"  # noqa: S105 - OAuth scheme-ийн нэр
     expires_in: int
     user: UserOut
     # Энэ нэвтрэлтээр бүртгэл дөнгөж үүссэн бол True (шинэ утасны дугаар эсвэл email): тэгвэл хуудас

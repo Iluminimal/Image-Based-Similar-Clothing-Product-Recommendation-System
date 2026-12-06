@@ -31,6 +31,7 @@
   "paymentInProgress": "A payment is already in progress for your last order.",
   "forbiddenOrigin": "This request was blocked for your safety. Reload the page and try again.",
   "forbidden": "Your account isn't allowed to do that.",
+  "unusualPhoto": "This photo looks unlike anything in the catalogue.",
   "invalidCategory": "Choose a valid category.",
   "network": "We can't reach the server. Check your connection and try again.",
   "rateLimitedAfter": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",

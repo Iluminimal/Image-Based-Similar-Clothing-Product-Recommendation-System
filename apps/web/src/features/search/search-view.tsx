@@ -3,9 +3,10 @@
 /** /search хуудас: зураг сонгох, олдсон хувцас бүрийн үр дүн, шүүлтүүр, үгээр тодруулах. */
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ImageUp, RefreshCw, SearchX, Trash2 } from "lucide-react";
+import { ArrowLeft, Crop, ImageUp, RefreshCw, SearchX, Trash2, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, type DragEvent } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useState, type DragEvent } from "react";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductGridSkeleton } from "@/components/product/product-grid";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,9 @@ import { firstImage, useImageInput, usePasteImage } from "./use-image-input";
 // limit-тэй).
 const FILTER_DEBOUNCE_MS = 400;
 
+// Тайрах цонхыг товч дарахад л ачаална.
+const CropDialog = dynamic(() => import("./crop-dialog").then((m) => m.CropDialog), { ssr: false });
+
 function allArticleTypes(options: CatalogFilterOptions): string[] {
   const names = new Set<string>();
   const walk = (nodes: CatalogFilterOptions["categories"]) =>
@@ -40,13 +44,15 @@ export function SearchView({ options }: { options: CatalogFilterOptions }) {
   const t = useTranslations("search.view");
   const tGarments = useTranslations("search.garments");
   const userMessage = useUserMessage();
+  const tCrop = useTranslations("search.crop");
+  const [cropping, setCropping] = useState(false);
   const image = useSearchStore((s) => s.image);
   const filters = useSearchStore((s) => s.filters);
   const articleType = useSearchStore((s) => s.articleType);
   const refinement = useSearchStore((s) => s.refinement);
   const regionIndex = useSearchStore((s) => s.regionIndex);
   const focused = useSearchStore((s) => s.focused);
-  const { clearImage, setFilters, setArticleType, setRefinement, focusRegion, showAllGarments } =
+  const { applyCrop, restorePhoto, clearImage, setFilters, setArticleType, setRefinement, focusRegion, showAllGarments } =
     useSearchStore.getState();
 
   const { pick, busy, error: inputError } = useImageInput();
@@ -134,13 +140,30 @@ export function SearchView({ options }: { options: CatalogFilterOptions }) {
                   <RegionOverlay regions={regions} selected={grouped ? -1 : regionIndex} onSelect={focusRegion} />
                 </div>
               </div>
-              <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 lg:mt-3 lg:flex-row lg:flex-initial lg:justify-start">
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 lg:mt-3 lg:flex-row lg:flex-wrap lg:flex-initial lg:justify-start">
                 <ReplaceButton onPick={pick} busy={busy} />
+                <Button variant="outline" size="lg" className="h-10" onClick={() => setCropping(true)}>
+                  <Crop /> {tCrop("open")}
+                </Button>
+                {image.crop && (
+                  <Button variant="ghost" size="lg" className="h-10 justify-start lg:justify-center" onClick={restorePhoto}>
+                    <Undo2 /> {tCrop("restore")}
+                  </Button>
+                )}
                 <Button variant="ghost" size="lg" className="h-10 justify-start lg:justify-center" onClick={clearImage}>
                   <Trash2 /> {t("remove")}
                 </Button>
               </div>
             </div>
+            {cropping && (
+              <CropDialog
+                open
+                onOpenChange={setCropping}
+                photo={image.crop?.original ?? image.file}
+                initial={image.crop?.box}
+                onCrop={applyCrop}
+              />
+            )}
             {inputError && (
               <p role="alert" className="text-destructive type-caption">
                 {inputError}

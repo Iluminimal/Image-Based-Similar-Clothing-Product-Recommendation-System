@@ -17,6 +17,8 @@ beforeEach(() => {
 async function open(name: string) {
   render(<LanguageSwitcher />);
   await userEvent.click(screen.getByRole("button", { name }));
+  // Цэс анх товшиход ачаалагдана.
+  await screen.findByRole("menu");
 }
 
 describe("LanguageSwitcher", () => {

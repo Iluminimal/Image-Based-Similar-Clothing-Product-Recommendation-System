@@ -18,7 +18,7 @@ from angel.core.errors import PRODUCT_NOT_FOUND_TYPE, ProblemError
 from angel.core.logging import get_logger
 from angel.core.uploads import ALLOWED_FORMATS, invalid_image
 from angel.ml.classifier import LazyCategoryClassifier
-from angel.ml.embeddings import EmbeddingService
+from angel.ml.embeddings import EmbeddingService, combine_vectors
 from angel.ml.localizer import GarmentLocalizer, Region
 from angel.ml.preprocess import InvalidImageError, load_image
 from angel.repositories.catalog.products import ProductRepository, SearchFilters, SimilarProduct
@@ -53,17 +53,6 @@ GARMENT_DEFAULT_LIMIT = 12  # хувцас тутамд
 
 def _ms(start: float, end: float | None = None) -> float:
     return round(((end or time.perf_counter()) - start) * 1000, 2)
-
-
-def _combine(
-    image: NDArray[np.float32], text: NDArray[np.float32], text_weight: float
-) -> NDArray[np.float32]:
-    """Хоёр нэгж vector-ийг жинтэй нэмж дахин normalize хийнэ (cosine-д чиглэл л хэрэгтэй)."""
-    combined = (1.0 - text_weight) * image + text_weight * text
-    norm = float(np.linalg.norm(combined))
-    if norm < 1e-6:  # зураг, текст бие биеэ бүрэн арилгасан: зургийнхыг ашиглана
-        return image
-    return (combined / norm).astype(np.float32)
 
 
 @dataclass(frozen=True)
@@ -372,7 +361,7 @@ class SearchService:
         started = time.perf_counter()
         text_vector, was_cached = await self._embed_text(text)
         weight = self._hybrid_text_weight if text_weight is None else text_weight
-        return _combine(vector, text_vector, weight), was_cached, _ms(started)
+        return combine_vectors(vector, text_vector, weight), was_cached, _ms(started)
 
     async def _interpret(self, text: str, filters: SearchFilters, interpret: bool) -> _Text:
         if not interpret:

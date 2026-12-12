@@ -12,7 +12,9 @@ folder-оос `uv run python ../../scripts/<нэр>.py` гэж ажиллуул�
 | `e2e_clean.py` | `make e2e-clean` | End-to-end тестийн үлдээсэн өгөгдлийг dev өгөгдлийн сангаас цэвэрлэнэ |
 | `check_recall.py` | | HNSW индексийн үр дүн яг (exact) хайлтынхтай хэр таарахыг (recall) хэмжинэ |
 | `evaluate_map.py` | | Хайлтын чанар: mAP@K, P@K, recall, hit rate, nDCG; санамсаргүй эрэмбэтэй харьцуулна (`docs/ml-pipeline.md`, үр дүн `docs/perf/map*.json`) |
-| `benchmark_models.py` | `make benchmark` | FashionCLIP, Marqo-FashionSigLIP, ResNet-50 загваруудыг офлайнаар харьцуулна: mAP, nDCG, хурд, bootstrap итгэлийн завсар (`docs/ml-comparison.md`) |
+| `benchmark_models.py` | `make benchmark` | FashionCLIP, энгийн CLIP, Marqo-FashionSigLIP, ResNet-50-ийг апп-ын ажлуудаар харьцуулна: зургаар, текстээр хайх, тодруулах, ангилал таних, хурд, bootstrap завсар (`docs/ml-comparison.md`) |
+| `benchmark_real_photos.py` | | Ижил загваруудыг бодит гэрэл зураг (Fashionpedia) дээр харьцуулна (`docs/ml-comparison.md`, үр дүн `docs/perf/real-photos.*`) |
+| `visual_judgement.py` | | Хоёр загварын үр дүнг нүдээр, сохроор харьцуулах зураг гаргаж, сонголтыг тоолно (`docs/perf/visual-judgement.*`) |
 | `evaluate_detection.py` | `make evaluate-detection` | Олон хувцастай синтетик зураг дээр YOLO detector хайлтыг хэр сайжруулдгийг хэмжинэ (`docs/ml-comparison.md`) |
 | `evaluate_single_item.py` | | Ганц бүтээгдэхүүнтэй зураг дээр YOLO хайлтад яаж нөлөөлөх, detector барааны төрлийг зөв таних эсэхийг хэмжинэ (`docs/ml-comparison.md`, үр дүн `docs/perf/single-item.json`) |
 | `evaluate_upload_check.py` | | Агуулахын зургийн шалгалтын босгыг хэмжинэ: бараа ба бараа биш зураг, каталогийн хэмжээний нөлөө (`docs/admin.md`, үр дүн `docs/perf/upload-check.json`) |

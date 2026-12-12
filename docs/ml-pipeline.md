@@ -131,8 +131,8 @@ FashionCLIP бүтэн зургийг embed хийдэг тул хувцасла
 өмнө нь detector тавьдаг: олсон хувцас бүр *хэсэг* болж, хэрэглэгч (эсвэл анхдагчаар хамгийн тод нь) нэгийг сонгож, зөвхөн
 тэр тайрсан хэсгийг embed хийж хайна. API-ийн хэлбэр [`search-api.md`](search-api.md)-д. Олон хувцастай синтетик зураг
 дээр ангиллын mAP@10-ийг 0.207 (бүтэн зураг)-оос 0.771 болгоно (oracle 0.839), хайлт бүрд ~65 мс нэмнэ. Арга ба тоо
-[`ml-comparison.md`](ml-comparison.md)-д, тэнд FashionCLIP-ийг Marqo-FashionSigLIP, ImageNet ResNet-50-тай ч
-харьцуулсан.
+[`ml-comparison.md`](ml-comparison.md)-д, тэнд FashionCLIP-ийг энгийн CLIP, Marqo-FashionSigLIP, ImageNet ResNet-50-тай
+апп-ын бүх ажлаар (бодит зураг ч орсон) харьцуулсан.
 
 **Weight сонгох** (Apple M1, MPS, 640 px нэг зураг; гурван нэр дэвшигчийг футболк + жинс + гутал, даашинз + цүнх +
 өндөр өсгийт, цамц + өмд + цагийн collage дээр ажиллуулсан):
@@ -154,7 +154,7 @@ FashionCLIP бүтэн зургийг embed хийдэг тул хувцасла
 * юу ч олдоогүй бол бүтэн зураг нэг хэсэг болно.
 
 Энгийн каталогийн зургийг ч тайрдаг (detector 91%-д нь хэсэг олно), энэ нь бага зэрэг алдагдалтай: ангиллын
-mAP@10 бүтэн зургийн 0.827-ын эсрэг 0.812 ([`ml-comparison.md`](ml-comparison.md), 5-р хэсэг). MPS-ийг хоёр thread зэрэг ашиглаж болохгүй тул detector, embedder GPU-д нэг lock
+mAP@10 бүтэн зургийн 0.827-ын эсрэг 0.812 ([`ml-comparison.md`](ml-comparison.md), 13-р хэсэг). MPS-ийг хоёр thread зэрэг ашиглаж болохгүй тул detector, embedder GPU-д нэг lock
 хуваалцана (`ml/gpu.py`). Weight ~200 MB, анхны асалтад Hugging Face cache-лэнэ. Model lifespan-д ачаалагдаж,
 FashionCLIP шиг халаана. Ultralytics нь AGPL-3.0.
 

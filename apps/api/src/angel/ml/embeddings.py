@@ -13,6 +13,18 @@ Embeddings = NDArray[np.float32]
 ImageArrays = NDArray[np.uint8]
 
 
+def combine_vectors(
+    image: NDArray[np.float32], text: NDArray[np.float32], text_weight: float
+) -> NDArray[np.float32]:
+    """Зургийн vector-ийг текстээр зөөнө ("Үгээр тодруулах"): хоёр нэгж vector-ийг жинтэй нэмж дахин
+    normalize хийнэ (cosine-д чиглэл л хэрэгтэй)."""
+    combined = (1.0 - text_weight) * image + text_weight * text
+    norm = float(np.linalg.norm(combined))
+    if norm < 1e-6:  # зураг, текст бие биеэ бүрэн арилгасан: зургийнхыг ашиглана
+        return image
+    return (combined / norm).astype(np.float32)
+
+
 class EmbeddingService(Protocol):
     """Апп ба model-ийн хоорондох зааг, ингэснээр model-ийг солих боломжтой.
 

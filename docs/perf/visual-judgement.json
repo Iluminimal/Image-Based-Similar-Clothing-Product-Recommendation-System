@@ -1,0 +1,909 @@
+{
+  "summary": {
+    "fashion-clip vs marqo-fashion-siglip": {
+      "all": {
+        "fashion-clip": 7,
+        "marqo-fashion-siglip": 23,
+        "tie": 30,
+        "identical": 0,
+        "p_sign_test": 0.005222879350185394
+      },
+      "catalogue": {
+        "fashion-clip": 3,
+        "marqo-fashion-siglip": 10,
+        "tie": 17,
+        "identical": 0,
+        "p_sign_test": 0.09228515625
+      },
+      "real photos": {
+        "fashion-clip": 4,
+        "marqo-fashion-siglip": 13,
+        "tie": 13,
+        "identical": 0,
+        "p_sign_test": 0.049041748046875
+      }
+    },
+    "fashion-clip vs clip-laion2b": {
+      "all": {
+        "fashion-clip": 17,
+        "clip-laion2b": 11,
+        "tie": 32,
+        "identical": 0,
+        "p_sign_test": 0.34492845088243484
+      },
+      "catalogue": {
+        "fashion-clip": 6,
+        "clip-laion2b": 8,
+        "tie": 16,
+        "identical": 0,
+        "p_sign_test": 0.79052734375
+      },
+      "real photos": {
+        "fashion-clip": 11,
+        "clip-laion2b": 3,
+        "tie": 16,
+        "identical": 0,
+        "p_sign_test": 0.057373046875
+      }
+    }
+  },
+  "choices": {
+    "set1/c01": "B",
+    "set1/c02": "tie",
+    "set1/c03": "tie",
+    "set1/c04": "tie",
+    "set1/c05": "B",
+    "set1/c06": "tie",
+    "set1/c07": "tie",
+    "set1/c08": "tie",
+    "set1/c09": "tie",
+    "set1/c10": "tie",
+    "set1/c11": "A",
+    "set1/c12": "B",
+    "set1/c13": "tie",
+    "set1/c14": "A",
+    "set1/c15": "A",
+    "set1/c16": "tie",
+    "set1/c17": "A",
+    "set1/c18": "A",
+    "set1/c19": "A",
+    "set1/c20": "tie",
+    "set1/c21": "tie",
+    "set1/c22": "tie",
+    "set1/c23": "tie",
+    "set1/c24": "tie",
+    "set1/c25": "tie",
+    "set1/c26": "tie",
+    "set1/c27": "A",
+    "set1/c28": "B",
+    "set1/c29": "A",
+    "set1/c30": "B",
+    "set1/r01": "B",
+    "set1/r02": "tie",
+    "set1/r03": "B",
+    "set1/r04": "tie",
+    "set1/r05": "tie",
+    "set1/r06": "A",
+    "set1/r07": "B",
+    "set1/r08": "tie",
+    "set1/r09": "A",
+    "set1/r10": "tie",
+    "set1/r11": "A",
+    "set1/r12": "A",
+    "set1/r13": "tie",
+    "set1/r14": "A",
+    "set1/r15": "A",
+    "set1/r16": "A",
+    "set1/r17": "tie",
+    "set1/r18": "A",
+    "set1/r19": "A",
+    "set1/r20": "A",
+    "set1/r21": "A",
+    "set1/r22": "A",
+    "set1/r23": "A",
+    "set1/r24": "tie",
+    "set1/r25": "tie",
+    "set1/r26": "A",
+    "set1/r27": "tie",
+    "set1/r28": "tie",
+    "set1/r29": "tie",
+    "set1/r30": "tie",
+    "set2/c01": "A",
+    "set2/c02": "tie",
+    "set2/c03": "B",
+    "set2/c04": "tie",
+    "set2/c05": "A",
+    "set2/c06": "tie",
+    "set2/c07": "tie",
+    "set2/c08": "tie",
+    "set2/c09": "A",
+    "set2/c10": "B",
+    "set2/c11": "tie",
+    "set2/c12": "tie",
+    "set2/c13": "tie",
+    "set2/c14": "tie",
+    "set2/c15": "tie",
+    "set2/c16": "tie",
+    "set2/c17": "A",
+    "set2/c18": "A",
+    "set2/c19": "A",
+    "set2/c20": "tie",
+    "set2/c21": "tie",
+    "set2/c22": "tie",
+    "set2/c23": "tie",
+    "set2/c24": "B",
+    "set2/c25": "B",
+    "set2/c26": "B",
+    "set2/c27": "B",
+    "set2/c28": "B",
+    "set2/c29": "B",
+    "set2/c30": "tie",
+    "set2/r01": "B",
+    "set2/r02": "tie",
+    "set2/r03": "tie",
+    "set2/r04": "B",
+    "set2/r05": "tie",
+    "set2/r06": "A",
+    "set2/r07": "tie",
+    "set2/r08": "tie",
+    "set2/r09": "tie",
+    "set2/r10": "A",
+    "set2/r11": "tie",
+    "set2/r12": "B",
+    "set2/r13": "tie",
+    "set2/r14": "A",
+    "set2/r15": "B",
+    "set2/r16": "tie",
+    "set2/r17": "tie",
+    "set2/r18": "tie",
+    "set2/r19": "A",
+    "set2/r20": "tie",
+    "set2/r21": "B",
+    "set2/r22": "tie",
+    "set2/r23": "B",
+    "set2/r24": "tie",
+    "set2/r25": "A",
+    "set2/r26": "A",
+    "set2/r27": "B",
+    "set2/r28": "tie",
+    "set2/r29": "B",
+    "set2/r30": "tie"
+  },
+  "key": {
+    "sets": {
+      "set1": [
+        "fashion-clip",
+        "marqo-fashion-siglip"
+      ],
+      "set2": [
+        "fashion-clip",
+        "clip-laion2b"
+      ]
+    },
+    "rows": {
+      "set1/c01": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c02": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c03": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c04": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c05": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c06": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c07": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c08": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c09": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c10": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c11": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c12": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c13": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c14": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c15": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c16": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c17": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c18": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c19": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c20": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c21": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c22": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c23": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c24": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c25": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c26": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c27": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/c28": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c29": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/c30": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r01": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r02": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r03": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r04": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r05": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r06": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r07": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r08": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r09": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r10": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r11": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r12": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r13": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r14": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r15": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r16": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r17": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r18": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r19": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r20": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r21": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r22": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r23": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r24": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r25": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r26": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r27": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set1/r28": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r29": {
+        "A": "fashion-clip",
+        "B": "marqo-fashion-siglip"
+      },
+      "set1/r30": {
+        "A": "marqo-fashion-siglip",
+        "B": "fashion-clip"
+      },
+      "set2/c01": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c02": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c03": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c04": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c05": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c06": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c07": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c08": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c09": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c10": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c11": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c12": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c13": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c14": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c15": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c16": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c17": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c18": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c19": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c20": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c21": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c22": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c23": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c24": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c25": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c26": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c27": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c28": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/c29": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/c30": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r01": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r02": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r03": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r04": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r05": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r06": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r07": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r08": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r09": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r10": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r11": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r12": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r13": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r14": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r15": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r16": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r17": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r18": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r19": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r20": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r21": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r22": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r23": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r24": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r25": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r26": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      },
+      "set2/r27": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r28": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r29": {
+        "A": "clip-laion2b",
+        "B": "fashion-clip"
+      },
+      "set2/r30": {
+        "A": "fashion-clip",
+        "B": "clip-laion2b"
+      }
+    },
+    "identical": [],
+    "queries": {
+      "c01": {
+        "catalogue_row": 220
+      },
+      "c02": {
+        "catalogue_row": 2324
+      },
+      "c03": {
+        "catalogue_row": 4986
+      },
+      "c04": {
+        "catalogue_row": 5503
+      },
+      "c05": {
+        "catalogue_row": 9427
+      },
+      "c06": {
+        "catalogue_row": 10674
+      },
+      "c07": {
+        "catalogue_row": 11660
+      },
+      "c08": {
+        "catalogue_row": 11934
+      },
+      "c09": {
+        "catalogue_row": 12566
+      },
+      "c10": {
+        "catalogue_row": 12690
+      },
+      "c11": {
+        "catalogue_row": 14305
+      },
+      "c12": {
+        "catalogue_row": 18641
+      },
+      "c13": {
+        "catalogue_row": 19594
+      },
+      "c14": {
+        "catalogue_row": 20026
+      },
+      "c15": {
+        "catalogue_row": 20926
+      },
+      "c16": {
+        "catalogue_row": 21133
+      },
+      "c17": {
+        "catalogue_row": 24207
+      },
+      "c18": {
+        "catalogue_row": 26164
+      },
+      "c19": {
+        "catalogue_row": 28638
+      },
+      "c20": {
+        "catalogue_row": 30131
+      },
+      "c21": {
+        "catalogue_row": 32470
+      },
+      "c22": {
+        "catalogue_row": 33375
+      },
+      "c23": {
+        "catalogue_row": 34190
+      },
+      "c24": {
+        "catalogue_row": 34385
+      },
+      "c25": {
+        "catalogue_row": 34898
+      },
+      "c26": {
+        "catalogue_row": 36573
+      },
+      "c27": {
+        "catalogue_row": 37556
+      },
+      "c28": {
+        "catalogue_row": 38209
+      },
+      "c29": {
+        "catalogue_row": 39549
+      },
+      "c30": {
+        "catalogue_row": 41482
+      },
+      "r01": {
+        "photo": "517a8397f4b67050adbbb77fc38d94f3.jpg",
+        "category": "bag, wallet",
+        "licence": 4
+      },
+      "r02": {
+        "photo": "9a7743d3ea701eb05c5529810f2243a7.jpg",
+        "category": "bag, wallet",
+        "licence": 4
+      },
+      "r03": {
+        "photo": "a89e8cd2564a7e5050c8aa5c5c24c18d.jpg",
+        "category": "belt",
+        "licence": 7
+      },
+      "r04": {
+        "photo": "7cc001c4460c9b8959fc6f607944bdca.jpg",
+        "category": "coat",
+        "licence": 8
+      },
+      "r05": {
+        "photo": "b22ea58665d776f693c9f13635499460.jpg",
+        "category": "coat",
+        "licence": 4
+      },
+      "r06": {
+        "photo": "79a404d13384b4e687f5927f1d28e2e3.jpg",
+        "category": "coat",
+        "licence": 4
+      },
+      "r07": {
+        "photo": "5048b43266b5bcda8b56e559bd845636.jpg",
+        "category": "dress",
+        "licence": 1
+      },
+      "r08": {
+        "photo": "128e563f37864265333bc9a3de7dccc6.jpg",
+        "category": "dress",
+        "licence": 4
+      },
+      "r09": {
+        "photo": "f180b6c2e6e17ad27fe3b30f37612b54.jpg",
+        "category": "dress",
+        "licence": 4
+      },
+      "r10": {
+        "photo": "eb20c87403d09323d402b3461afbdb0e.jpg",
+        "category": "dress",
+        "licence": 1
+      },
+      "r11": {
+        "photo": "c0e497b92b65779f0c2491827d3e0060.jpg",
+        "category": "jacket",
+        "licence": 4
+      },
+      "r12": {
+        "photo": "9f8e805a62be868379e13cfa24658106.jpg",
+        "category": "jacket",
+        "licence": 4
+      },
+      "r13": {
+        "photo": "70e000fc740fd51671f257453e5d4ef1.jpg",
+        "category": "pants",
+        "licence": 4
+      },
+      "r14": {
+        "photo": "e7bd5aa16c1acc64616bf60ea3aa0c36.jpg",
+        "category": "pants",
+        "licence": 7
+      },
+      "r15": {
+        "photo": "a49b9f9ea8665f09f536d0f122a4776f.jpg",
+        "category": "pants",
+        "licence": 4
+      },
+      "r16": {
+        "photo": "7be5e15df33ddfd91374e7f3236b0933.jpg",
+        "category": "pants",
+        "licence": 4
+      },
+      "r17": {
+        "photo": "016247873d36ee0ea830a3827107d52c.jpg",
+        "category": "scarf",
+        "licence": 4
+      },
+      "r18": {
+        "photo": "53299262e048171c51fb3673c5b85a08.jpg",
+        "category": "shoe",
+        "licence": 3
+      },
+      "r19": {
+        "photo": "f03e9cedb170c1d764705c994865af13.jpg",
+        "category": "shoe",
+        "licence": 1
+      },
+      "r20": {
+        "photo": "eb20c87403d09323d402b3461afbdb0e.jpg",
+        "category": "shoe",
+        "licence": 1
+      },
+      "r21": {
+        "photo": "65aba1fc79c8b44c66e8f75be8b7633e.jpg",
+        "category": "shorts",
+        "licence": 4
+      },
+      "r22": {
+        "photo": "cf7bd43e4005602bc0ba4e2b5763e3a0.jpg",
+        "category": "shorts",
+        "licence": 4
+      },
+      "r23": {
+        "photo": "73565a1d1eab156d8d17f9f481d7d54e.jpg",
+        "category": "skirt",
+        "licence": 1
+      },
+      "r24": {
+        "photo": "60d05fa8bc73b960e13f73cb8a312b0e.jpg",
+        "category": "tights, stockings",
+        "licence": 4
+      },
+      "r25": {
+        "photo": "f89405533537dc196ae40e5ec36b2b08.jpg",
+        "category": "tights, stockings",
+        "licence": 3
+      },
+      "r26": {
+        "photo": "80b493e0dccaca4fcb11fe5d81c47e83.jpg",
+        "category": "tights, stockings",
+        "licence": 4
+      },
+      "r27": {
+        "photo": "5446d1fd42c4c2baac5bc3ae647b2f7d.jpg",
+        "category": "top, t-shirt, sweatshirt",
+        "licence": 7
+      },
+      "r28": {
+        "photo": "a2d2041ec86da596439a8fd74575ce0b.jpg",
+        "category": "top, t-shirt, sweatshirt",
+        "licence": 4
+      },
+      "r29": {
+        "photo": "065fd62a332e15121c5f8713a5bc6bbc.jpg",
+        "category": "top, t-shirt, sweatshirt",
+        "licence": 7
+      },
+      "r30": {
+        "photo": "6d095eb37a313bb784ad00ab53a0df05.jpg",
+        "category": "top, t-shirt, sweatshirt",
+        "licence": 3
+      }
+    }
+  }
+}

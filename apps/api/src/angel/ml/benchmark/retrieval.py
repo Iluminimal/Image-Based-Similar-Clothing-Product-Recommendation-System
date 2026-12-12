@@ -20,8 +20,12 @@ RELEVANCE = {
     "strict": "same article type, base colour and gender",
 }
 
+# Query бүрийн оноогоор гаргаж, bootstrap-д хэрэглэж болох metric-үүд.
+METRICS = ("mAP", "P", "nDCG", "hit_rate", "recall")
+
 Codes = dict[str, NDArray[np.int64]]
-Results = dict[str, dict[str, dict[str, float | int]]]
+PerK = dict[str, dict[str, float | int]]
+Results = dict[str, PerK]
 
 
 def build_codes(
@@ -37,21 +41,35 @@ def build_codes(
     }
 
 
-def exact_neighbours(
-    embeddings: NDArray[np.float32], queries: NDArray[np.int64], k: int, batch: int = 1000
+def exact_search(
+    embeddings: NDArray[np.float32],
+    vectors: NDArray[np.float32],
+    k: int,
+    *,
+    exclude: NDArray[np.int64] | None = None,
+    batch: int = 1000,
 ) -> NDArray[np.int64]:
-    """Query мөр бүрт хамгийн ойр k бүтээгдэхүүний мөр (cosine), өөрийг нь оруулахгүй.
+    """`vectors`-ийн мөр бүрт хамгийн ойр k бүтээгдэхүүний мөр (cosine, хамгийн ойр нь эхэнд).
 
-    Embedding нь L2-normalize хийгдсэн тул cosine нь dot product."""
-    ranked = np.empty((len(queries), k), dtype=np.int64)
-    for start in range(0, len(queries), batch):
-        rows = queries[start : start + batch]
-        similarity = embeddings[rows] @ embeddings.T
-        similarity[np.arange(len(rows)), rows] = -np.inf
+    `exclude[i]` өгвөл тэр бүтээгдэхүүнийг i-р query-ийн үр дүнд оруулахгүй (query өөрөө каталогийн
+    бараа үед). Бүх vector L2-normalize хийгдсэн тул cosine нь dot product."""
+    ranked = np.empty((len(vectors), k), dtype=np.int64)
+    for start in range(0, len(vectors), batch):
+        similarity = vectors[start : start + batch] @ embeddings.T
+        if exclude is not None:
+            rows = exclude[start : start + batch]
+            similarity[np.arange(len(rows)), rows] = -np.inf
         top = np.argpartition(-similarity, k, axis=1)[:, :k]
         order = np.argsort(-np.take_along_axis(similarity, top, axis=1), axis=1)
         ranked[start : start + batch] = np.take_along_axis(top, order, axis=1)
     return ranked
+
+
+def exact_neighbours(
+    embeddings: NDArray[np.float32], queries: NDArray[np.int64], k: int, batch: int = 1000
+) -> NDArray[np.int64]:
+    """Query мөр бүрт хамгийн ойр k бүтээгдэхүүний мөр (cosine), өөрийг нь оруулахгүй."""
+    return exact_search(embeddings, embeddings[queries], k, exclude=queries, batch=batch)
 
 
 def random_neighbours(
@@ -63,41 +81,76 @@ def random_neighbours(
     return np.where(draws >= queries[:, None], draws + 1, draws)
 
 
+def metric_scores(
+    relevance: metrics.Relevance, total: metrics.Counts, k: int, metric: str
+) -> metrics.Scores:
+    """`METRICS`-ийн нэгийн query бүрийн оноо (relevant байхгүй query-д nan)."""
+    if metric == "mAP":
+        return metrics.average_precision(relevance, total, k)
+    if metric == "P":
+        return metrics.precision_at_k(relevance, total, k)
+    if metric == "nDCG":
+        return metrics.ndcg_at_k(relevance, total, k)
+    if metric == "hit_rate":
+        return metrics.hit_rate_at_k(relevance, total, k)
+    if metric == "recall":
+        return metrics.recall_at_k(relevance, total, k)
+    raise ValueError(f"unknown metric {metric!r}; choose from {METRICS}")
+
+
+def score_relevance(relevance: metrics.Relevance, total: metrics.Counts, ks: list[int]) -> PerK:
+    """Relevance matrix-аас K бүрийн бүх metric-ийн дундаж."""
+    per_k: PerK = {}
+    for k in ks:
+        average, skipped = metrics.mean_valid(metrics.average_precision(relevance, total, k))
+        row: dict[str, float | int] = {
+            "mAP": average,
+            "mAP_retrieved_norm": metrics.mean_valid(
+                metrics.average_precision(relevance, total, k, normalise="retrieved")
+            )[0],
+        }
+        for metric in METRICS[1:]:
+            row[metric] = metrics.mean_valid(metric_scores(relevance, total, k, metric))[0]
+        row["queries_scored"] = int(len(total) - skipped)
+        row["queries_skipped"] = skipped
+        per_k[str(k)] = row
+    return per_k
+
+
+def _level_relevance(
+    codes: Codes, queries: NDArray[np.int64], ranked: NDArray[np.int64], level: str
+) -> tuple[metrics.Relevance, metrics.Counts]:
+    total = metrics.relevant_counts(codes[level])[queries]
+    return metrics.relevance_at_ranks(codes[level], queries, ranked), total
+
+
 def score(
     codes: Codes, queries: NDArray[np.int64], ranked: NDArray[np.int64], ks: list[int]
 ) -> Results:
     """Relevance түвшин бүрийн, K бүрийн бүх metric."""
-    results: Results = {}
-    for level in LEVELS:
-        level_codes = codes[level]
-        total = metrics.relevant_counts(level_codes)[queries]
-        relevance = metrics.relevance_at_ranks(level_codes, queries, ranked)
-        per_k: dict[str, dict[str, float | int]] = {}
-        for k in ks:
-            average, skipped = metrics.mean_valid(metrics.average_precision(relevance, total, k))
-            per_k[str(k)] = {
-                "mAP": average,
-                "mAP_retrieved_norm": metrics.mean_valid(
-                    metrics.average_precision(relevance, total, k, normalise="retrieved")
-                )[0],
-                "P": metrics.mean_valid(metrics.precision_at_k(relevance, total, k))[0],
-                "recall": metrics.mean_valid(metrics.recall_at_k(relevance, total, k))[0],
-                "hit_rate": metrics.mean_valid(metrics.hit_rate_at_k(relevance, total, k))[0],
-                "nDCG": metrics.mean_valid(metrics.ndcg_at_k(relevance, total, k))[0],
-                "queries_scored": int(len(queries) - skipped),
-                "queries_skipped": skipped,
-            }
-        results[level] = per_k
-    return results
+    return {
+        level: score_relevance(*_level_relevance(codes, queries, ranked, level), ks)
+        for level in LEVELS
+    }
+
+
+def per_query(
+    codes: Codes,
+    queries: NDArray[np.int64],
+    ranked: NDArray[np.int64],
+    level: str,
+    k: int,
+    metric: str = "mAP",
+) -> metrics.Scores:
+    """Query бүрийн оноо (relevant байхгүй query-д nan): bootstrap-д хэрэгтэй."""
+    return metric_scores(*_level_relevance(codes, queries, ranked, level), k, metric)
 
 
 def per_query_ap(
     codes: Codes, queries: NDArray[np.int64], ranked: NDArray[np.int64], level: str, k: int
 ) -> metrics.Scores:
-    """Query бүрийн AP@K (relevant байхгүй query-д nan): bootstrap-д хэрэгтэй."""
-    total = metrics.relevant_counts(codes[level])[queries]
-    relevance = metrics.relevance_at_ranks(codes[level], queries, ranked)
-    return metrics.average_precision(relevance, total, k)
+    """Query бүрийн AP@K (relevant байхгүй query-д nan)."""
+    return per_query(codes, queries, ranked, level, k, "mAP")
 
 
 def paired_bootstrap(

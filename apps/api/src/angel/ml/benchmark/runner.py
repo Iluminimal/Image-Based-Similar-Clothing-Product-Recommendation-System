@@ -14,7 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 from tqdm import tqdm
 
-from angel.ml.benchmark.encoders import ImageEncoder
+from angel.ml.benchmark.encoders import ImageEncoder, TextEncoder
 from angel.ml.embeddings import Embeddings, ImageArrays
 from angel.ml.preprocess import ResizeMode, load_image, to_clip_array
 
@@ -107,3 +107,18 @@ def measure_latency(
             "per_image_ms": round(float(np.mean(times)) / size, 3),
         }
     return results
+
+
+def measure_text_latency(
+    encoder: TextEncoder, text: str, *, repeats: int = 30, warmup: int = 3
+) -> dict[str, float]:
+    """Нэг текст (хэрэглэгчийн нэг хайлт) encode хийх хугацаа (ms): p50, p95."""
+    for _ in range(warmup):
+        encoder.encode_texts([text])
+    times: list[float] = []
+    for _ in range(repeats):
+        started = time.perf_counter()
+        encoder.encode_texts([text])
+        times.append((time.perf_counter() - started) * 1000)
+    p50, p95 = np.percentile(times, [50, 95])
+    return {"p50_ms": round(float(p50), 2), "p95_ms": round(float(p95), 2)}

@@ -33,7 +33,7 @@ Redis, Mailpit) ашиглана. Систем бүрийн суулгах за�
 | `make reset-2fa EMAIL=...` | утсаа алдсан ажилтны хоёр шатлалт нэвтрэлтийг арилгана |
 | `make deploy-check` / `make backup DIR=...` | deploy хийхийн өмнө `.env.prod`, production compose-ийг шалгана / production-ий өгөгдлийн сан, зургийн backup хийнэ ([`deploy.md`](deploy.md)) |
 | `make seed-e2e` | CI-д зориулсан 60 хиймэл бараа (`EMBEDDER=fake`, `LOCALIZER=fake`) |
-| `make benchmark` | embedding model-уудыг харьцуулна: FashionCLIP, Marqo-FashionSigLIP, ResNet-50 ([`ml-comparison.md`](ml-comparison.md)) |
+| `make benchmark` | embedding model-уудыг харьцуулна: FashionCLIP, энгийн CLIP, Marqo-FashionSigLIP, ResNet-50 ([`ml-comparison.md`](ml-comparison.md)) |
 | `make evaluate-detection` | олон хувцастай зураг дээр YOLO хайлтыг хэр сайжруулдгийг хэмжинэ ([`ml-comparison.md`](ml-comparison.md)) |
 | `make qpay-check` | QPay-ийн credential, холболтыг жинхэнэ сүлжээгээр шалгана |
 | `make lighthouse` | production build дээр Lighthouse. Нүүр, жагсаалт, барааны хуудасны аль нэг 90-ээс доош бол унана |

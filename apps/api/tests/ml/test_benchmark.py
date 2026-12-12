@@ -207,7 +207,12 @@ def test_latency_is_reported_per_batch_size() -> None:
 
 
 def test_every_registered_encoder_can_be_named() -> None:
-    assert set(ENCODERS) == {"fashion-clip", "marqo-fashion-siglip", "resnet50-imagenet"}
+    assert set(ENCODERS) == {
+        "fashion-clip",
+        "clip-laion2b",
+        "marqo-fashion-siglip",
+        "resnet50-imagenet",
+    }
     with pytest.raises(ValueError, match="unknown encoder"):
         build_encoder("nope", torch.device("cpu"))
 
@@ -253,7 +258,8 @@ def test_markdown_marks_only_the_significant_differences() -> None:
 def test_latex_table_is_well_formed() -> None:
     table = render_latex(_report(), 10)
 
-    assert table.startswith(r"\begin{tabular}")
+    assert table.startswith("% Image search")
+    assert r"\begin{tabular}" in table
     assert table.rstrip().endswith(r"\end{tabular}")
     assert r"b\_model" in table
     assert table.count(r"\\") == 4  # толгой + 2 загвар + random

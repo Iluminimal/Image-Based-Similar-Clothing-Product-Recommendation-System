@@ -31,11 +31,10 @@ export function IdentifierField({
     <div className="space-y-2">
       <div className={cn("group relative", error && "animate-shake")}>
         {phone && (
-          <CountrySelect
-            value={region}
-            onChange={onRegionChange}
-            className="text-foreground focus-visible:ring-ring/50 absolute top-2 bottom-2 left-2 z-10 w-[6.5rem] rounded-lg bg-transparent px-2 type-body outline-none focus-visible:ring-3"
-          />
+          <div className="absolute inset-y-0 left-0 z-10 flex items-center gap-2 pl-2">
+            <CountrySelect variant="inline" value={region} onChange={onRegionChange} className="h-10 w-[6.25rem]" />
+            <span aria-hidden className="bg-border h-6 w-px" />
+          </div>
         )}
         <input
           id="identifier"
@@ -54,9 +53,9 @@ export function IdentifierField({
           placeholder=" "
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "identifier-error" : undefined}
-          className={cn(floatingInputClass, phone && "pl-[7.75rem]")}
+          className={cn(floatingInputClass, phone && "pl-[8.25rem]")}
         />
-        <FloatingLabel htmlFor="identifier" className={phone ? "left-[7.75rem]" : undefined}>
+        <FloatingLabel htmlFor="identifier" className={phone ? "left-[8.25rem]" : undefined}>
           {t("label")}
         </FloatingLabel>
       </div>

@@ -1,10 +1,11 @@
 "use client";
 
 import { AsYouType, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/min";
+import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 
 /** Утасны талбарт анхнаасаа сонгогдсон улс. */
 export const DEFAULT_REGION: CountryCode = "MN";
@@ -32,14 +33,20 @@ export function toE164(text: string, region: CountryCode): string | null {
 
 export type PhoneValue = { text: string; region: CountryCode };
 
-/** Улс сонгогч: сонголт бүрд туг, улсын код, утасны код харагдана. */
+/**
+ * Улс сонгогч. Хаалттай үед туг, утасны код ("🇲🇳 +976"), нээхэд улсын нэртэй жагсаалт. Browser-ийн
+ * өөрийн `<select>`-ийг харагдахгүй болгож дээр нь тавьсан: утсан дээр системийн сонгогч нээгдэж,
+ * keyboard, screen reader ажиллана. `field`: маягтын талбар (хүрээтэй). `inline`: өөр талбар дотор.
+ */
 export function CountrySelect({
   value,
   onChange,
+  variant = "field",
   className,
 }: {
   value: CountryCode;
   onChange: (region: CountryCode) => void;
+  variant?: "field" | "inline";
   className?: string;
 }) {
   const t = useTranslations("auth.phone");
@@ -47,13 +54,33 @@ export function CountrySelect({
   const codes: CountryCode[] = isMainCountry(value) ? [...MAIN_COUNTRIES] : [...MAIN_COUNTRIES, value];
   const countries = codes.map((code) => ({ code, name: isMainCountry(code) ? t(`countries.${code}`) : code }));
   return (
-    <NativeSelect aria-label={t("country")} value={value} onChange={(event) => onChange(event.target.value as CountryCode)} className={className}>
-      {countries.map(({ code, name }) => (
-        <option key={code} value={code} aria-label={`${name} +${getCountryCallingCode(code)}`}>
-          {flag(code)} {code} +{getCountryCallingCode(code)}
-        </option>
-      ))}
-    </NativeSelect>
+    <span
+      className={cn(
+        "text-foreground has-[select:focus-visible]:ring-ring/50 type-body relative inline-flex shrink-0 items-center justify-between gap-1.5 whitespace-nowrap has-[select:focus-visible]:ring-3",
+        variant === "field"
+          ? "border-field bg-card has-[select:focus-visible]:border-ring h-11 rounded-xl border pr-3 pl-4"
+          : "rounded-lg px-2.5",
+        className,
+      )}
+    >
+      <span aria-hidden className="flex items-center gap-1.5">
+        <span>{flag(value)}</span>
+        <span className="tabular-nums">+{getCountryCallingCode(value)}</span>
+      </span>
+      <ChevronDown aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      <select
+        aria-label={t("country")}
+        value={value}
+        onChange={(event) => onChange(event.target.value as CountryCode)}
+        className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
+      >
+        {countries.map(({ code, name }) => (
+          <option key={code} value={code} aria-label={`${name} +${getCountryCallingCode(code)}`}>
+            {flag(code)} {name} +{getCountryCallingCode(code)}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 
@@ -85,7 +112,7 @@ export function PhoneInput({
       <CountrySelect
         value={value.region}
         onChange={(region) => onChange({ text: value.text, region })}
-        className="w-[8.5rem] shrink-0"
+        className="w-[7.25rem]"
       />
       <Input
         type="tel"
